@@ -10,9 +10,8 @@ import { CartDrawer } from "./features/cart/CartDrawer";
 import { OrdersView } from "./features/orders/OrdersView";
 import { MitraView } from "./features/mitra/MitraView";
 import { OpenShopView } from "./features/mitra/OpenShopView";
-import { AdminDashboard, type AuditEntry } from "./features/admin/AdminDashboard";
 
-const SESSION_KEY = "nusamart_session_v1";
+const SESSION_KEY = "nusamart_public_session_v1";
 
 export function App() {
   const navigate = useNavigate();
@@ -27,7 +26,10 @@ export function App() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [shipments, setShipments] = useState<Shipment[]>([]);
-  const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
+
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [checkingOut, setCheckingOut] = useState(false);
 
   const [selectedCourier, setSelectedCourier] = useState("JNE_REG");
   const [selectedPayment, setSelectedPayment] = useState("VA_BCA");
@@ -39,6 +41,8 @@ export function App() {
   };
 
   const refreshAll = async (jwt: string) => {
+    setLoading(true);
+    setLoadError("");
     try {
       const [prods, shippingRates, c, o, p, s] = await Promise.all([
         api.listProducts(),
@@ -55,7 +59,9 @@ export function App() {
       setPayments(p);
       setShipments(s);
     } catch (err) {
-      notify("err", (err as Error).message);
+      setLoadError((err as Error).message);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -104,7 +110,7 @@ export function App() {
           !isAuthed ? (
             <Navigate to="/login" replace />
           ) : (
-            <div className="min-h-screen bg-zinc-50 text-zinc-950">
+            <div className="flex min-h-screen flex-col bg-stone-50 text-stone-950">
               <Navbar
                 user={user!}
                 search={search}
@@ -116,12 +122,12 @@ export function App() {
               />
 
               {toast && (
-                <div className="fixed bottom-4 right-4 z-50 max-w-sm">
+                <div role="status" aria-live="polite" className="fixed bottom-4 right-4 z-50 max-w-sm">
                   <div
-                    className={`rounded-lg border px-4 py-3 text-xs font-medium shadow-md ${
+                    className={`rounded-lg border px-4 py-3 text-xs font-semibold shadow-md ${
                       toast.type === "ok"
-                        ? "border-zinc-200 bg-zinc-900 text-white"
-                        : "border-red-200 bg-red-50 text-red-800"
+                        ? "border-stone-800 bg-stone-900 text-white"
+                        : "border-red-300 bg-red-50 text-red-900"
                     }`}
                   >
                     {toast.text}
@@ -129,14 +135,17 @@ export function App() {
                 </div>
               )}
 
-              <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+              <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
                 <Routes>
                   <Route
                     path="/"
                     element={
                       <CatalogView
                         products={products}
+                        loading={loading}
+                        error={loadError}
                         search={search}
+                        onRetry={() => void refreshAll(token)}
                         onAddToCart={async (p) => {
                           try {
                             setCart(
@@ -162,11 +171,14 @@ export function App() {
                         orders={orders}
                         payments={payments}
                         shipments={shipments}
+                        loading={loading}
+                        error={loadError}
+                        onRetry={() => void refreshAll(token)}
                         onConfirmPayment={async (payId) => {
                           try {
                             await api.confirmPayment(token, payId);
                             await refreshAll(token);
-                            notify("ok", "Pembayaran berhasil. Dana ditahan di Escrow & pesanan diproses.");
+                            notify("ok", "Pembayaran berhasil. Dana ditahan di escrow dan pesanan diproses.");
                           } catch (err) {
                             notify("err", (err as Error).message);
                           }
@@ -175,7 +187,7 @@ export function App() {
                           try {
                             const ship = await api.requestPickup(token, orderId, selectedCourier);
                             await refreshAll(token);
-                            notify("ok", `Pickup kurir berhasil (${ship.courier}). Resi: ${ship.awb_number}`);
+                            notify("ok", `Pickup kurir ${ship.courier} berhasil. Resi: ${ship.awb_number}`);
                           } catch (err) {
                             notify("err", (err as Error).message);
                           }
@@ -188,6 +200,8 @@ export function App() {
                     element={
                       user!.role === "MITRA" ? (
                         <MitraView
+                          shopName={user!.shop_name}
+                          shopCity={user!.shop_city}
                           onCreateProduct={async (payload) => {
                             try {
                               await api.createProduct(token, payload);
@@ -208,7 +222,7 @@ export function App() {
                                 shop_city: shopCity,
                               });
                               persistSession(res.user, res.access_token);
-                              notify("ok", `Toko "${shopName}" aktif! Akun Anda kini berstatus MITRA.`);
+                              notify("ok", `Toko "${shopName}" aktif. Akun Anda kini berstatus Mitra.`);
                             } catch (err) {
                               notify("err", (err as Error).message);
                             }
@@ -217,40 +231,16 @@ export function App() {
                       )
                     }
                   />
-                  <Route
-                    path="/admin"
-                    element={
-                      <AdminDashboard
-                        user={user!}
-                        products={products}
-                        orders={orders}
-                        payments={payments}
-                        auditLogs={auditLogs}
-                        onModerate={async (productId, status) => {
-                          try {
-                            await api.moderateProduct(token, productId, status, "Policy compliance review");
-                            setAuditLogs((prev) => [
-                              {
-                                id: `${Date.now()}`,
-                                adminId: user!.id,
-                                action: `MODERATE_${status}`,
-                                target: productId,
-                                timestamp: new Date().toLocaleTimeString("id-ID"),
-                              },
-                              ...prev,
-                            ]);
-                            await refreshAll(token);
-                            notify("ok", `Produk ${productId} diubah ke ${status} (Audit log tercatat).`);
-                          } catch (err) {
-                            notify("err", (err as Error).message);
-                          }
-                        }}
-                      />
-                    }
-                  />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
               </main>
+
+              <footer className="border-t border-stone-200 bg-white py-4">
+                <div className="mx-auto flex max-w-6xl items-center justify-between px-4 text-xs text-stone-600 sm:px-6">
+                  <span>NusaMart Storefront (DMZ Zone)</span>
+                  <span>Customer & Mitra Portal</span>
+                </div>
+              </footer>
 
               <CartDrawer
                 open={cartOpen}
@@ -258,6 +248,7 @@ export function App() {
                 rates={rates}
                 selectedCourier={selectedCourier}
                 selectedPayment={selectedPayment}
+                submitting={checkingOut}
                 onSelectCourier={setSelectedCourier}
                 onSelectPayment={setSelectedPayment}
                 onRemoveItem={async (pid) => {
@@ -270,6 +261,7 @@ export function App() {
                 onCheckout={async () => {
                   if (!cart || cart.items.length === 0) return;
                   const shippingCost = rates.find((r) => r.code === selectedCourier)?.cost_idr ?? 18000;
+                  setCheckingOut(true);
                   try {
                     for (const item of cart.items) {
                       const order = await api.createOrder(token, item.product_id, item.quantity);
@@ -286,6 +278,8 @@ export function App() {
                     notify("ok", "Checkout berhasil. Tagihan pembayaran siap dibayar.");
                   } catch (err) {
                     notify("err", (err as Error).message);
+                  } finally {
+                    setCheckingOut(false);
                   }
                 }}
                 onClose={() => setCartOpen(false)}

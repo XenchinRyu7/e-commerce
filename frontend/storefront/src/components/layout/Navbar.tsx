@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import { LogOut, Package, Plus, Search, ShieldAlert, ShoppingBag, Store } from "lucide-react";
+import { LogOut, Search, ShoppingBag } from "lucide-react";
 import type { User } from "../../domain/types";
 import { Badge, Button, Input } from "../ui/primitives";
 
@@ -23,77 +23,76 @@ export function Navbar({
   onLogout,
 }: NavbarProps) {
   const links = [
-    { to: "/", label: "Beranda", icon: Store, end: true },
-    { to: "/orders", label: `Pesanan (${orderCount})`, icon: Package, end: false },
-    {
-      to: "/mitra",
-      label: user.role === "MITRA" ? "Mitra Studio" : "Buka Toko",
-      icon: Plus,
-      end: false,
-    },
-    ...(user.role === "ADMIN" ? [{ to: "/admin", label: "Admin Console", icon: ShieldAlert, end: false }] : []),
+    { to: "/", label: "Beranda", end: true },
+    { to: "/orders", label: `Pesanan (${orderCount})`, end: false },
+    { to: "/mitra", label: user.role === "MITRA" ? "Mitra Studio" : "Buka Toko", end: false },
   ];
 
   return (
-    <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+    <header className="sticky top-0 z-30 border-b border-stone-200 bg-white">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <NavLink to="/" className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-emerald-600 text-white">
-            <Store className="h-4 w-4" />
-          </div>
-          <span className="text-sm font-bold tracking-tight text-zinc-900">NusaMart</span>
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-700 text-xs font-bold text-white">
+            NM
+          </span>
+          <span className="text-base font-bold tracking-tight text-stone-950">NusaMart</span>
         </NavLink>
 
-        <div className="relative hidden max-w-md flex-1 md:block">
-          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-zinc-400" />
+        <div className="order-3 relative w-full md:order-2 md:max-w-md md:flex-1">
+          <label htmlFor="catalog-search" className="sr-only">
+            Cari produk di NusaMart
+          </label>
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-stone-500" />
           <Input
+            id="catalog-search"
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Cari produk di NusaMart..."
-            className="pl-8 bg-zinc-50 border-zinc-200"
+            className="pl-9 bg-stone-50"
           />
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={onOpenCart}>
-            <ShoppingBag className="h-4 w-4" />
+        <div className="order-2 flex items-center gap-2 md:order-3">
+          <Button variant="outline" size="sm" onClick={onOpenCart} aria-label={`Buka keranjang (${cartCount} item)`}>
+            <ShoppingBag aria-hidden="true" className="h-4 w-4" />
             <span className="hidden sm:inline">Keranjang</span>
             {cartCount > 0 && (
-              <span className="rounded-full bg-emerald-600 px-1.5 text-[10px] font-semibold text-white">
+              <span className="rounded-md bg-emerald-700 px-1.5 py-0.5 text-[11px] font-bold text-white">
                 {cartCount}
               </span>
             )}
           </Button>
 
-          <div className="flex items-center gap-2 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs">
-            <span className="font-medium text-zinc-900">{user.shop_name || user.name}</span>
-            <Badge variant="outline">{user.role}</Badge>
+          <div className="hidden sm:flex items-center gap-2 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-xs">
+            <span className="max-w-[140px] truncate font-semibold text-stone-900">{user.shop_name || user.name}</span>
+            <Badge variant={user.role === "MITRA" ? "success" : "neutral"}>{user.role}</Badge>
           </div>
 
-          <Button variant="ghost" size="icon" onClick={onLogout} title="Keluar">
-            <LogOut className="h-4 w-4" />
+          <Button variant="ghost" size="icon" onClick={onLogout} aria-label="Keluar dari akun">
+            <LogOut aria-hidden="true" className="h-4 w-4" />
           </Button>
         </div>
       </div>
 
-      <nav className="mx-auto flex max-w-6xl items-center gap-6 px-4 sm:px-6">
-        {links.map(({ to, label, icon: Icon, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            className={({ isActive }) =>
-              `flex items-center gap-1.5 border-b-2 py-2.5 text-xs font-medium transition-colors ${
-                isActive
-                  ? "border-emerald-600 text-emerald-700"
-                  : "border-transparent text-zinc-500 hover:text-zinc-900"
-              }`
-            }
-          >
-            <Icon className="h-3.5 w-3.5" />
-            {label}
-          </NavLink>
-        ))}
+      <nav aria-label="Navigasi utama" className="border-t border-stone-100 bg-white">
+        <div className="mx-auto flex max-w-6xl items-center gap-1 px-4 sm:px-6 overflow-x-auto">
+          {links.map(({ to, label, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              className={({ isActive }) =>
+                `inline-flex min-h-11 items-center border-b-2 px-3 text-xs font-semibold whitespace-nowrap transition-colors ${
+                  isActive
+                    ? "border-emerald-700 text-emerald-800"
+                    : "border-transparent text-stone-600 hover:text-stone-950"
+                }`
+              }
+            >
+              {label}
+            </NavLink>
+          ))}
+        </div>
       </nav>
     </header>
   );

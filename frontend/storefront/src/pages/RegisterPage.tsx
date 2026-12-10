@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Check, Circle } from "lucide-react";
 import type { User } from "../domain/types";
 import { api } from "../services/api";
 import { evaluatePassword } from "../utils/password";
@@ -24,7 +23,7 @@ export function RegisterPage({ onSuccess }: RegisterPageProps) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pwCheck.isValid) {
-      setError("Password belum memenuhi seluruh kriteria keamanan.");
+      setError("Password belum memenuhi seluruh aturan keamanan.");
       return;
     }
     setError("");
@@ -43,21 +42,35 @@ export function RegisterPage({ onSuccess }: RegisterPageProps) {
   return (
     <AuthShell
       title="Daftar akun NusaMart"
-      subtitle="Mulai sebagai Customer — Anda bisa buka toko & upgrade ke Mitra kapan saja."
+      subtitle="Akun baru dimulai sebagai Customer. Anda dapat membuka toko dan naik status ke Mitra setelah masuk."
     >
       {error && (
-        <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div>
+        <div role="alert" className="mb-4 rounded-lg border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800">
+          {error}
+        </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-zinc-700">Nama Lengkap</label>
-          <Input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Contoh: Budi Santoso" />
+          <label htmlFor="reg-name" className="mb-1.5 block text-xs font-semibold text-stone-700">
+            Nama Lengkap
+          </label>
+          <Input
+            id="reg-name"
+            required
+            autoComplete="name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Contoh: Budi Santoso"
+          />
         </div>
 
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-zinc-700">Email</label>
+          <label htmlFor="reg-email" className="mb-1.5 block text-xs font-semibold text-stone-700">
+            Email
+          </label>
           <Input
+            id="reg-email"
             type="email"
             required
             autoComplete="email"
@@ -68,44 +81,46 @@ export function RegisterPage({ onSuccess }: RegisterPageProps) {
         </div>
 
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-zinc-700">Password</label>
+          <label htmlFor="reg-password" className="mb-1.5 block text-xs font-semibold text-stone-700">
+            Password
+          </label>
           <Input
+            id="reg-password"
             type="password"
             required
             autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Contoh: NusaMart@2026!"
+            placeholder="Buat password yang kuat"
+            aria-describedby="password-rules"
           />
 
-          <ul className="mt-2.5 space-y-1 rounded-md border border-zinc-200 bg-zinc-50 p-3">
+          <ul id="password-rules" className="mt-2.5 space-y-1.5 rounded-lg border border-stone-200 bg-stone-50 p-3">
             {pwCheck.rules.map((rule) => (
               <li
                 key={rule.id}
-                className={`flex items-center gap-2 text-[11px] ${
-                  rule.valid ? "text-emerald-700 font-medium" : "text-zinc-500"
+                className={`flex items-center gap-2 text-xs ${
+                  rule.valid ? "font-semibold text-emerald-800" : "text-stone-600"
                 }`}
               >
-                {rule.valid ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Circle className="h-3 w-3 text-zinc-300" />}
+                <span aria-hidden="true" className="inline-block w-3.5 text-center font-bold">
+                  {rule.valid ? "✓" : "•"}
+                </span>
                 <span>{rule.label}</span>
               </li>
             ))}
           </ul>
         </div>
 
-        <Button
-          type="submit"
-          disabled={loading || !pwCheck.isValid}
-          className="w-full bg-emerald-600 text-white hover:bg-emerald-700"
-        >
-          {loading ? "Mendaftar..." : "Daftar Sekarang"}
+        <Button type="submit" disabled={loading || !pwCheck.isValid} className="w-full">
+          {loading ? "Mendaftarkan akun..." : "Buat Akun Customer"}
         </Button>
       </form>
 
-      <p className="text-center text-xs text-zinc-500">
+      <p className="mt-6 text-center text-xs text-stone-600">
         Sudah punya akun?{" "}
-        <Link to="/login" className="font-semibold text-emerald-600 hover:text-emerald-700">
-          Masuk di sini
+        <Link to="/login" className="font-semibold text-emerald-700 underline-offset-4 hover:underline">
+          Masuk ke akun
         </Link>
       </p>
     </AuthShell>

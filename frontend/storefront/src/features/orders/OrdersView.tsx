@@ -1,4 +1,3 @@
-import { CheckCircle2, CreditCard, Truck } from "lucide-react";
 import type { Order, Payment, Shipment } from "../../domain/types";
 import { formatIDR } from "../../utils/format";
 import { Badge, Button, Card } from "../../components/ui/primitives";
@@ -7,13 +6,16 @@ interface OrdersViewProps {
   orders: Order[];
   payments: Payment[];
   shipments: Shipment[];
+  loading: boolean;
+  error: string;
+  onRetry: () => void;
   onConfirmPayment: (paymentId: string) => void;
   onDispatchShipment: (orderId: string) => void;
 }
 
 const statusVariant = (status: Order["status"]) => {
-  if (status === "COMPLETED" || status === "DELIVERED") return "success" as const;
-  if (status === "SHIPPED" || status === "PROCESSING") return "default" as const;
+  if (status === "COMPLETED" || status === "DELIVERED" || status === "SHIPPED") return "success" as const;
+  if (status === "PROCESSING") return "neutral" as const;
   if (status === "PENDING_PAYMENT") return "warning" as const;
   return "destructive" as const;
 };
@@ -22,25 +24,49 @@ export function OrdersView({
   orders,
   payments,
   shipments,
+  loading,
+  error,
+  onRetry,
   onConfirmPayment,
   onDispatchShipment,
 }: OrdersViewProps) {
   return (
     <section className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">Daftar Pesanan & Pelacakan</h1>
-        <p className="text-xs text-zinc-500">
-          State machine lintas <code className="rounded bg-zinc-100 px-1 py-0.5">order-service</code>,{" "}
-          <code className="rounded bg-zinc-100 px-1 py-0.5">payment-service</code>, dan{" "}
-          <code className="rounded bg-zinc-100 px-1 py-0.5">shipping-service</code>.
+      <div className="border-b border-stone-200 pb-5">
+        <h1 className="text-2xl font-bold tracking-tight text-stone-950">Pesanan Saya</h1>
+        <p className="mt-1 text-sm text-stone-600">
+          Pantau status pembayaran rekening bersama, nomor resi, dan pengiriman paket Anda.
         </p>
       </div>
 
-      {orders.length === 0 ? (
-        <Card className="p-8 text-center text-sm text-zinc-500">
-          Belum ada pesanan. Tambahkan produk ke keranjang untuk mulai checkout.
+      {loading && (
+        <div role="status" className="space-y-3">
+          {[1, 2].map((n) => (
+            <Card key={n} className="p-5 space-y-2">
+              <div className="h-4 w-40 rounded bg-stone-200" />
+              <div className="h-5 w-64 rounded bg-stone-100" />
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {!loading && error && (
+        <Card className="p-6 text-center space-y-3">
+          <p className="text-sm font-medium text-red-800">{error}</p>
+          <Button variant="outline" size="sm" onClick={onRetry}>
+            Muat ulang pesanan
+          </Button>
         </Card>
-      ) : (
+      )}
+
+      {!loading && !error && orders.length === 0 && (
+        <Card className="p-10 text-center space-y-1.5">
+          <p className="text-sm font-semibold text-stone-800">Belum ada pesanan</p>
+          <p className="text-xs text-stone-600">Tambahkan produk ke keranjang untuk membuat pesanan pertama Anda.</p>
+        </Card>
+      )}
+
+      {!loading && !error && orders.length > 0 && (
         <div className="space-y-3">
           {orders.map((o) => {
             const pay = payments.find((p) => p.order_id === o.id);
@@ -48,55 +74,45 @@ export function OrdersView({
             return (
               <Card key={o.id} className="p-5">
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-zinc-900">{o.id}</span>
+                      <span className="font-mono text-xs font-semibold text-stone-900">{o.id}</span>
                       <Badge variant={statusVariant(o.status)}>{o.status}</Badge>
-                      {pay?.escrow_status === "HELD_IN_ESCROW" && <Badge variant="success">ESCROW HELD</Badge>}
+                      {pay?.escrow_status === "HELD_IN_ESCROW" && <Badge variant="success">Escrow Aktif</Badge>}
                     </div>
-                    <div className="text-sm font-medium text-zinc-900">
-                      {o.product_name} <span className="text-zinc-400">× {o.quantity}</span>
-                    </div>
-                    <div className="text-xs text-zinc-500 tabular-nums">
-                      Total: <strong className="text-zinc-900">{formatIDR(pay?.amount_idr ?? o.total_price_idr)}</strong>
+                    <h2 className="text-sm font-bold text-stone-950">
+                      {o.product_name} (x{o.quantity})
+                    </h2>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-600 tabular-nums">
+                      <span>
+                        Total: <strong className="text-stone-950">{formatIDR(pay?.amount_idr ?? o.total_price_idr)}</strong>
+                      </span>
                       {pay && (
-                        <span className="ml-3">
-                          {pay.method}: <code className="font-mono text-zinc-700">{pay.virtual_number}</code>
+                        <span>
+                          {pay.method}: <code className="font-mono font-medium text-stone-800">{pay.virtual_number}</code>
                         </span>
                       )}
                     </div>
                     {ship && (
-                      <div className="mt-1 flex items-center gap-2 text-xs text-emerald-700">
-                        <Truck className="h-3.5 w-3.5" />
-                        <span>
-                          {ship.courier} — Resi <strong className="font-mono">{ship.awb_number}</strong> ({ship.status})
-                        </span>
-                      </div>
+                      <p className="text-xs font-medium text-emerald-800">
+                        Kurir {ship.courier} | Resi <span className="font-mono font-bold">{ship.awb_number}</span> ({ship.status})
+                      </p>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {o.status === "PENDING_PAYMENT" && pay && (
-                      <Button
-                        size="sm"
-                        className="bg-emerald-600 text-white hover:bg-emerald-700"
-                        onClick={() => onConfirmPayment(pay.id)}
-                      >
-                        <CreditCard className="h-3.5 w-3.5" />
-                        Bayar ({pay.method})
+                      <Button size="sm" onClick={() => onConfirmPayment(pay.id)}>
+                        Bayar via {pay.method.replace("_", " ")}
                       </Button>
                     )}
                     {o.status === "PROCESSING" && !ship && (
                       <Button size="sm" variant="outline" onClick={() => onDispatchShipment(o.id)}>
-                        <Truck className="h-3.5 w-3.5" />
                         Request Pickup Kurir
                       </Button>
                     )}
                     {o.status === "SHIPPED" && (
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-zinc-500">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                        Dalam pengiriman
-                      </span>
+                      <span className="text-xs font-semibold text-emerald-800">Sedang dikirim</span>
                     )}
                   </div>
                 </div>
