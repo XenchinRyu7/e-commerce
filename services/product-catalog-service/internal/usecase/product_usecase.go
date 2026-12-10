@@ -31,6 +31,10 @@ func (uc *ProductUsecase) ListActive(ctx context.Context) ([]*domain.Product, er
 	return uc.repo.ListActive(ctx)
 }
 
+func (uc *ProductUsecase) ListAll(ctx context.Context) ([]*domain.Product, error) {
+	return uc.repo.ListAll(ctx)
+}
+
 func (uc *ProductUsecase) GetByID(ctx context.Context, id string) (*domain.Product, error) {
 	return uc.repo.FindByID(ctx, id)
 }

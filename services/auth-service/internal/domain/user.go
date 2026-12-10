@@ -8,12 +8,10 @@ import (
 
 type Role string
 
+// Public-zone roles only. Internal staff roles live in internal-iam-service and never touch this service.
 const (
-	RoleCustomer  Role = "CUSTOMER"
-	RoleMitra     Role = "MITRA"
-	RoleAdmin     Role = "ADMIN"
-	RoleCSAgent   Role = "CS_AGENT"
-	RoleModerator Role = "MODERATOR"
+	RoleCustomer Role = "CUSTOMER"
+	RoleMitra    Role = "MITRA"
 )
 
 var (

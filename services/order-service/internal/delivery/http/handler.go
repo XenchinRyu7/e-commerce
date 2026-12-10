@@ -23,6 +23,22 @@ func (h *OrderHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/orders", h.List)
 	mux.HandleFunc("POST /api/v1/orders", h.Create)
 	mux.HandleFunc("PATCH /api/v1/orders/{id}/status", h.UpdateStatus)
+
+	// Internal Back-Office route (reachable only through internal-admin-gateway)
+	mux.HandleFunc("GET /internal/v1/orders", h.ListAllInternal)
+}
+
+func (h *OrderHandler) ListAllInternal(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get(middleware.HeaderAdminID) == "" {
+		httputil.WriteError(w, http.StatusForbidden, "FORBIDDEN", "missing X-Admin-ID header")
+		return
+	}
+	orders, err := h.uc.ListMyOrders(r.Context(), "")
+	if err != nil {
+		httputil.WriteError(w, http.StatusInternalServerError, "INTERNAL_ERROR", err.Error())
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, orders)
 }
 
 func (h *OrderHandler) Health(w http.ResponseWriter, _ *http.Request) {
@@ -34,6 +50,10 @@ func (h *OrderHandler) Health(w http.ResponseWriter, _ *http.Request) {
 
 func (h *OrderHandler) List(w http.ResponseWriter, r *http.Request) {
 	buyerID := r.Header.Get(middleware.HeaderUserID)
+	if buyerID == "" {
+		httputil.WriteError(w, http.StatusUnauthorized, "UNAUTHORIZED", "missing authenticated user context")
+		return
+	}
 	orders, err := h.uc.ListMyOrders(r.Context(), buyerID)
 	if err != nil {
 		httputil.WriteError(w, http.StatusInternalServerError, "INTERNAL_ERROR", err.Error())

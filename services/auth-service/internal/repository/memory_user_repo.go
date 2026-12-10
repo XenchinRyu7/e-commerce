@@ -33,8 +33,7 @@ func (r *MemoryUserRepository) seed() {
 
 	seeds := []*domain.User{
 		{ID: "usr_customer_01", Name: "Budi Santoso", Email: "customer@nusamart.id", PasswordHash: defaultPass, Role: domain.RoleCustomer, CreatedAt: now},
-		{ID: "usr_mitra_01", Name: "Mitra Nusantara", Email: "mitra@nusamart.id", PasswordHash: defaultPass, Role: domain.RoleMitra, ShopName: "Nusantara Tech Official", ShopCity: "Jakarta Selatan", CreatedAt: now},
-		{ID: "usr_admin_01", Name: "Admin NusaMart", Email: "admin@nusamart.id", PasswordHash: defaultPass, Role: domain.RoleAdmin, CreatedAt: now},
+		{ID: "usr_seller_01", Name: "Mitra Nusantara", Email: "mitra@nusamart.id", PasswordHash: defaultPass, Role: domain.RoleMitra, ShopName: "Nusantara Tech", ShopCity: "Jakarta Selatan", CreatedAt: now},
 	}
 	for _, u := range seeds {
 		r.byID[u.ID] = u

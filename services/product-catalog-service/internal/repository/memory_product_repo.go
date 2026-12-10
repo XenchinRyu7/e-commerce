@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"sort"
 	"sync"
 	"time"
 
@@ -77,6 +78,19 @@ func (r *MemoryProductRepository) ListActive(_ context.Context) ([]*domain.Produ
 			out = append(out, &cp)
 		}
 	}
+	return out, nil
+}
+
+func (r *MemoryProductRepository) ListAll(_ context.Context) ([]*domain.Product, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	out := make([]*domain.Product, 0, len(r.items))
+	for _, p := range r.items {
+		cp := *p
+		out = append(out, &cp)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out, nil
 }
 

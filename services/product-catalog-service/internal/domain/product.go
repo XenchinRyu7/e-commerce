@@ -34,6 +34,7 @@ type Product struct {
 
 type ProductRepository interface {
 	ListActive(ctx context.Context) ([]*Product, error)
+	ListAll(ctx context.Context) ([]*Product, error)
 	FindByID(ctx context.Context, id string) (*Product, error)
 	Create(ctx context.Context, p *Product) error
 	ReserveStock(ctx context.Context, id string, qty int) (*Product, error)

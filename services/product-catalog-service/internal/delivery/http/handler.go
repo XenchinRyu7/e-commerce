@@ -26,8 +26,22 @@ func (h *ProductHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/products", h.Create)
 	mux.HandleFunc("POST /api/v1/products/{id}/reserve", h.ReserveStock)
 
-	// Internal Back-Office route (reached via Internal Admin Gateway)
+	// Internal Back-Office routes (reachable only through internal-admin-gateway)
+	mux.HandleFunc("GET /internal/v1/products", h.ListAllInternal)
 	mux.HandleFunc("PATCH /internal/v1/products/{id}/moderate", h.Moderate)
+}
+
+func (h *ProductHandler) ListAllInternal(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get(middleware.HeaderAdminID) == "" {
+		httputil.WriteError(w, http.StatusForbidden, "FORBIDDEN", "missing X-Admin-ID header")
+		return
+	}
+	items, err := h.uc.ListAll(r.Context())
+	if err != nil {
+		httputil.WriteError(w, http.StatusInternalServerError, "INTERNAL_ERROR", err.Error())
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, items)
 }
 
 func (h *ProductHandler) Health(w http.ResponseWriter, _ *http.Request) {
@@ -78,8 +92,9 @@ func (h *ProductHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	merchantID := r.Header.Get(middleware.HeaderUserID)
-	if merchantID == "" {
-		merchantID = "usr_seller_01"
+	if merchantID == "" || r.Header.Get(middleware.HeaderUserRole) != "MITRA" {
+		httputil.WriteError(w, http.StatusForbidden, "FORBIDDEN", "only MITRA accounts can publish products")
+		return
 	}
 
 	item, err := h.uc.Create(r.Context(), usecase.CreateProductInput{
