@@ -16,6 +16,20 @@ export interface Product {
   status: "ACTIVE" | "BLOCKED";
 }
 
+export interface CartItem {
+  product_id: string;
+  product_name: string;
+  price_idr: number;
+  quantity: number;
+}
+
+export interface Cart {
+  buyer_id: string;
+  items: CartItem[];
+  total_idr: number;
+  total_items: number;
+}
+
 export interface Order {
   id: string;
   buyer_id: string;
@@ -24,6 +38,36 @@ export interface Order {
   quantity: number;
   unit_price_idr: number;
   total_price_idr: number;
+  status: "PENDING_PAYMENT" | "PROCESSING" | "SHIPPED" | "DELIVERED" | "COMPLETED" | "CANCELLED" | "DISPUTED";
+  created_at: string;
+}
+
+export interface Payment {
+  id: string;
+  order_id: string;
+  method: string;
+  virtual_number: string;
+  amount_idr: number;
+  status: "PENDING" | "PAID" | "EXPIRED";
+  escrow_status: string;
+  created_at: string;
+  paid_at?: string;
+}
+
+export interface ShippingRate {
+  code: string;
+  courier: string;
+  service: string;
+  eta_days: string;
+  cost_idr: number;
+}
+
+export interface Shipment {
+  id: string;
+  order_id: string;
+  courier: string;
+  awb_number: string;
+  cost_idr: number;
   status: string;
   created_at: string;
 }
