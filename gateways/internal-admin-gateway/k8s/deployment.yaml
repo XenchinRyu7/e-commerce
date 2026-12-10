@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: internal-admin-gateway
+  labels:
+    app: internal-admin-gateway
+    tier: gateway-internal
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: internal-admin-gateway
+  template:
+    metadata:
+      labels:
+        app: internal-admin-gateway
+    spec:
+      containers:
+        - name: internal-admin-gateway
+          image: registry.internal/e-commerce/internal-admin-gateway:latest
+          ports:
+            - containerPort: 8090
+          env:
+            - name: PORT
+              value: "8090"
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: ecommerce-secrets
+                  key: JWT_SECRET
+            - name: CATALOG_SERVICE_URL
+              value: "http://product-catalog-service:8082"
+            - name: ORDER_SERVICE_URL
+              value: "http://order-service:8083"
+          resources:
+            requests:
+              cpu: "25m"
+              memory: "32Mi"
+            limits:
+              cpu: "100m"
+              memory: "64Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: internal-admin-gateway
+spec:
+  selector:
+    app: internal-admin-gateway
+  ports:
+    - port: 8090
+      targetPort: 8090
