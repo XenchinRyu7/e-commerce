@@ -1,16 +1,13 @@
+import { NavLink } from "react-router-dom";
 import { LogOut, Package, Plus, Search, ShieldAlert, ShoppingBag, Store } from "lucide-react";
 import type { User } from "../../domain/types";
 import { Badge, Button, Input } from "../ui/primitives";
 
-export type DashboardTab = "catalog" | "orders" | "seller" | "admin";
-
 interface NavbarProps {
   user: User;
-  activeTab: DashboardTab;
   search: string;
   cartCount: number;
   orderCount: number;
-  onTabChange: (tab: DashboardTab) => void;
   onSearchChange: (val: string) => void;
   onOpenCart: () => void;
   onLogout: () => void;
@@ -18,38 +15,36 @@ interface NavbarProps {
 
 export function Navbar({
   user,
-  activeTab,
   search,
   cartCount,
   orderCount,
-  onTabChange,
   onSearchChange,
   onOpenCart,
   onLogout,
 }: NavbarProps) {
-  const tabs = [
-    { id: "catalog" as const, label: "Beranda", icon: Store },
-    { id: "orders" as const, label: `Pesanan (${orderCount})`, icon: Package },
-    { id: "seller" as const, label: "Seller Studio", icon: Plus },
-    { id: "admin" as const, label: "Back-Office", icon: ShieldAlert },
+  const links = [
+    { to: "/", label: "Beranda", icon: Store, end: true },
+    { to: "/orders", label: `Pesanan (${orderCount})`, icon: Package, end: false },
+    { to: "/mitra", label: "Mitra Studio", icon: Plus, end: false },
+    { to: "/admin", label: "Admin", icon: ShieldAlert, end: false },
   ];
 
   return (
     <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        <div className="flex items-center gap-2.5">
+        <NavLink to="/" className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-md bg-emerald-600 text-white">
             <Store className="h-4 w-4" />
           </div>
-          <span className="text-sm font-bold tracking-tight text-zinc-900">tokopedia-clone</span>
-        </div>
+          <span className="text-sm font-bold tracking-tight text-zinc-900">NusaMart</span>
+        </NavLink>
 
         <div className="relative hidden max-w-md flex-1 md:block">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-zinc-400" />
           <Input
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Cari produk di katalog..."
+            placeholder="Cari produk di NusaMart..."
             className="pl-8 bg-zinc-50 border-zinc-200"
           />
         </div>
@@ -76,22 +71,25 @@ export function Navbar({
         </div>
       </div>
 
-      <div className="mx-auto flex max-w-6xl items-center gap-6 px-4 sm:px-6">
-        {tabs.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            onClick={() => onTabChange(id)}
-            className={`flex items-center gap-1.5 border-b-2 py-2.5 text-xs font-medium transition-colors cursor-pointer ${
-              activeTab === id
-                ? "border-emerald-600 text-emerald-700"
-                : "border-transparent text-zinc-500 hover:text-zinc-900"
-            }`}
+      <nav className="mx-auto flex max-w-6xl items-center gap-6 px-4 sm:px-6">
+        {links.map(({ to, label, icon: Icon, end }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            className={({ isActive }) =>
+              `flex items-center gap-1.5 border-b-2 py-2.5 text-xs font-medium transition-colors ${
+                isActive
+                  ? "border-emerald-600 text-emerald-700"
+                  : "border-transparent text-zinc-500 hover:text-zinc-900"
+              }`
+            }
           >
             <Icon className="h-3.5 w-3.5" />
             {label}
-          </button>
+          </NavLink>
         ))}
-      </div>
+      </nav>
     </header>
   );
 }

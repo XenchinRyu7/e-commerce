@@ -31,7 +31,7 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
 
 export const api = {
   // Cluster 1: Auth
-  register: (payload: { name: string; email: string; password: string; role: "BUYER" | "SELLER" }) =>
+  register: (payload: { name: string; email: string; password: string; role: "CUSTOMER" | "MITRA" }) =>
     request<{ user: User; access_token: string }>("/api/v1/auth/register", {
       method: "POST",
       body: JSON.stringify(payload),

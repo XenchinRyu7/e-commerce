@@ -1,20 +1,22 @@
 import { useEffect, useState } from "react";
+import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import type { Cart, Order, Payment, Product, Shipment, ShippingRate, User } from "./domain/types";
 import { api } from "./services/api";
-import { AuthPage } from "./pages/AuthPage";
-import { Navbar, type DashboardTab } from "./components/layout/Navbar";
+import { LoginPage } from "./pages/LoginPage";
+import { RegisterPage } from "./pages/RegisterPage";
+import { Navbar } from "./components/layout/Navbar";
 import { CatalogView } from "./features/catalog/CatalogView";
 import { CartDrawer } from "./features/cart/CartDrawer";
 import { OrdersView } from "./features/orders/OrdersView";
-import { SellerView } from "./features/seller/SellerView";
+import { MitraView } from "./features/mitra/MitraView";
 import { AdminView } from "./features/admin/AdminView";
 
-const SESSION_KEY = "ecom_session_v1";
+const SESSION_KEY = "nusamart_session_v1";
 
 export function App() {
+  const navigate = useNavigate();
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string>("");
-  const [activeTab, setActiveTab] = useState<DashboardTab>("catalog");
   const [search, setSearch] = useState("");
   const [cartOpen, setCartOpen] = useState(false);
 
@@ -79,159 +81,186 @@ export function App() {
     localStorage.removeItem(SESSION_KEY);
     setUser(null);
     setToken("");
-    setActiveTab("catalog");
+    navigate("/login");
   };
 
-  if (!user || !token) {
-    return <AuthPage onSuccess={handleAuthSuccess} />;
-  }
+  const isAuthed = Boolean(user && token);
 
   return (
-    <div className="min-h-screen bg-zinc-50 text-zinc-950">
-      <Navbar
-        user={user}
-        activeTab={activeTab}
-        search={search}
-        cartCount={cart?.total_items ?? 0}
-        orderCount={orders.length}
-        onTabChange={setActiveTab}
-        onSearchChange={setSearch}
-        onOpenCart={() => setCartOpen(true)}
-        onLogout={handleLogout}
+    <Routes>
+      <Route
+        path="/login"
+        element={isAuthed ? <Navigate to="/" replace /> : <LoginPage onSuccess={handleAuthSuccess} />}
       />
-
-      {toast && (
-        <div className="fixed bottom-4 right-4 z-50 max-w-sm">
-          <div
-            className={`rounded-lg border px-4 py-3 text-xs font-medium shadow-md ${
-              toast.type === "ok"
-                ? "border-zinc-200 bg-zinc-900 text-white"
-                : "border-red-200 bg-red-50 text-red-800"
-            }`}
-          >
-            {toast.text}
-          </div>
-        </div>
-      )}
-
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        {activeTab === "catalog" && (
-          <CatalogView
-            products={products}
-            search={search}
-            onAddToCart={async (p) => {
-              try {
-                setCart(
-                  await api.addToCart(token, {
-                    product_id: p.id,
-                    product_name: p.name,
-                    price_idr: p.price_idr,
-                    quantity: 1,
-                  })
-                );
-                notify("ok", `Ditambahkan ke keranjang: ${p.name}`);
-              } catch (err) {
-                notify("err", (err as Error).message);
-              }
-            }}
-          />
-        )}
-
-        {activeTab === "orders" && (
-          <OrdersView
-            orders={orders}
-            payments={payments}
-            shipments={shipments}
-            onConfirmPayment={async (payId) => {
-              try {
-                await api.confirmPayment(token, payId);
-                await refreshAll(token);
-                notify("ok", "Pembayaran berhasil. Dana ditahan di Escrow & pesanan diproses.");
-              } catch (err) {
-                notify("err", (err as Error).message);
-              }
-            }}
-            onDispatchShipment={async (orderId) => {
-              try {
-                const ship = await api.requestPickup(token, orderId, selectedCourier);
-                await refreshAll(token);
-                notify("ok", `Pickup kurir berhasil (${ship.courier}). Resi: ${ship.awb_number}`);
-              } catch (err) {
-                notify("err", (err as Error).message);
-              }
-            }}
-          />
-        )}
-
-        {activeTab === "seller" && (
-          <SellerView
-            onCreateProduct={async (payload) => {
-              try {
-                await api.createProduct(token, payload);
-                await refreshAll(token);
-                setActiveTab("catalog");
-                notify("ok", "Produk berhasil dipublikasikan.");
-              } catch (err) {
-                notify("err", (err as Error).message);
-              }
-            }}
-          />
-        )}
-
-        {activeTab === "admin" && (
-          <AdminView
-            products={products}
-            onModerate={async (productId, status) => {
-              try {
-                await api.moderateProduct(token, productId, status, "Policy compliance review");
-                await refreshAll(token);
-                notify("ok", `Produk ${productId} diubah ke ${status} (Audit log tercatat).`);
-              } catch (err) {
-                notify("err", (err as Error).message);
-              }
-            }}
-          />
-        )}
-      </main>
-
-      <CartDrawer
-        open={cartOpen}
-        cart={cart}
-        rates={rates}
-        selectedCourier={selectedCourier}
-        selectedPayment={selectedPayment}
-        onSelectCourier={setSelectedCourier}
-        onSelectPayment={setSelectedPayment}
-        onRemoveItem={async (pid) => {
-          try {
-            setCart(await api.removeFromCart(token, pid));
-          } catch (err) {
-            notify("err", (err as Error).message);
-          }
-        }}
-        onCheckout={async () => {
-          if (!cart || cart.items.length === 0) return;
-          const shippingCost = rates.find((r) => r.code === selectedCourier)?.cost_idr ?? 18000;
-          try {
-            for (const item of cart.items) {
-              const order = await api.createOrder(token, item.product_id, item.quantity);
-              await api.createPayment(token, {
-                order_id: order.id,
-                method: selectedPayment,
-                amount_idr: order.total_price_idr + shippingCost,
-              });
-            }
-            await api.clearCart(token);
-            await refreshAll(token);
-            setCartOpen(false);
-            setActiveTab("orders");
-            notify("ok", "Checkout berhasil. Tagihan pembayaran siap dibayar.");
-          } catch (err) {
-            notify("err", (err as Error).message);
-          }
-        }}
-        onClose={() => setCartOpen(false)}
+      <Route
+        path="/register"
+        element={isAuthed ? <Navigate to="/" replace /> : <RegisterPage onSuccess={handleAuthSuccess} />}
       />
-    </div>
+      <Route
+        path="/*"
+        element={
+          !isAuthed ? (
+            <Navigate to="/login" replace />
+          ) : (
+            <div className="min-h-screen bg-zinc-50 text-zinc-950">
+              <Navbar
+                user={user!}
+                search={search}
+                cartCount={cart?.total_items ?? 0}
+                orderCount={orders.length}
+                onSearchChange={setSearch}
+                onOpenCart={() => setCartOpen(true)}
+                onLogout={handleLogout}
+              />
+
+              {toast && (
+                <div className="fixed bottom-4 right-4 z-50 max-w-sm">
+                  <div
+                    className={`rounded-lg border px-4 py-3 text-xs font-medium shadow-md ${
+                      toast.type === "ok"
+                        ? "border-zinc-200 bg-zinc-900 text-white"
+                        : "border-red-200 bg-red-50 text-red-800"
+                    }`}
+                  >
+                    {toast.text}
+                  </div>
+                </div>
+              )}
+
+              <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+                <Routes>
+                  <Route
+                    path="/"
+                    element={
+                      <CatalogView
+                        products={products}
+                        search={search}
+                        onAddToCart={async (p) => {
+                          try {
+                            setCart(
+                              await api.addToCart(token, {
+                                product_id: p.id,
+                                product_name: p.name,
+                                price_idr: p.price_idr,
+                                quantity: 1,
+                              })
+                            );
+                            notify("ok", `Ditambahkan ke keranjang: ${p.name}`);
+                          } catch (err) {
+                            notify("err", (err as Error).message);
+                          }
+                        }}
+                      />
+                    }
+                  />
+                  <Route
+                    path="/orders"
+                    element={
+                      <OrdersView
+                        orders={orders}
+                        payments={payments}
+                        shipments={shipments}
+                        onConfirmPayment={async (payId) => {
+                          try {
+                            await api.confirmPayment(token, payId);
+                            await refreshAll(token);
+                            notify("ok", "Pembayaran berhasil. Dana ditahan di Escrow & pesanan diproses.");
+                          } catch (err) {
+                            notify("err", (err as Error).message);
+                          }
+                        }}
+                        onDispatchShipment={async (orderId) => {
+                          try {
+                            const ship = await api.requestPickup(token, orderId, selectedCourier);
+                            await refreshAll(token);
+                            notify("ok", `Pickup kurir berhasil (${ship.courier}). Resi: ${ship.awb_number}`);
+                          } catch (err) {
+                            notify("err", (err as Error).message);
+                          }
+                        }}
+                      />
+                    }
+                  />
+                  <Route
+                    path="/mitra"
+                    element={
+                      <MitraView
+                        onCreateProduct={async (payload) => {
+                          try {
+                            await api.createProduct(token, payload);
+                            await refreshAll(token);
+                            navigate("/");
+                            notify("ok", "Produk berhasil dipublikasikan.");
+                          } catch (err) {
+                            notify("err", (err as Error).message);
+                          }
+                        }}
+                      />
+                    }
+                  />
+                  <Route
+                    path="/admin"
+                    element={
+                      <AdminView
+                        products={products}
+                        onModerate={async (productId, status) => {
+                          try {
+                            await api.moderateProduct(token, productId, status, "Policy compliance review");
+                            await refreshAll(token);
+                            notify("ok", `Produk ${productId} diubah ke ${status} (Audit log tercatat).`);
+                          } catch (err) {
+                            notify("err", (err as Error).message);
+                          }
+                        }}
+                      />
+                    }
+                  />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </main>
+
+              <CartDrawer
+                open={cartOpen}
+                cart={cart}
+                rates={rates}
+                selectedCourier={selectedCourier}
+                selectedPayment={selectedPayment}
+                onSelectCourier={setSelectedCourier}
+                onSelectPayment={setSelectedPayment}
+                onRemoveItem={async (pid) => {
+                  try {
+                    setCart(await api.removeFromCart(token, pid));
+                  } catch (err) {
+                    notify("err", (err as Error).message);
+                  }
+                }}
+                onCheckout={async () => {
+                  if (!cart || cart.items.length === 0) return;
+                  const shippingCost = rates.find((r) => r.code === selectedCourier)?.cost_idr ?? 18000;
+                  try {
+                    for (const item of cart.items) {
+                      const order = await api.createOrder(token, item.product_id, item.quantity);
+                      await api.createPayment(token, {
+                        order_id: order.id,
+                        method: selectedPayment,
+                        amount_idr: order.total_price_idr + shippingCost,
+                      });
+                    }
+                    await api.clearCart(token);
+                    await refreshAll(token);
+                    setCartOpen(false);
+                    navigate("/orders");
+                    notify("ok", "Checkout berhasil. Tagihan pembayaran siap dibayar.");
+                  } catch (err) {
+                    notify("err", (err as Error).message);
+                  }
+                }}
+                onClose={() => setCartOpen(false)}
+              />
+            </div>
+          )
+        }
+      />
+    </Routes>
   );
 }

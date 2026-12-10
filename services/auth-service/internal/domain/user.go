@@ -9,11 +9,11 @@ import (
 type Role string
 
 const (
-	RoleBuyer      Role = "BUYER"
-	RoleSeller     Role = "SELLER"
-	RoleCSAgent    Role = "CS_AGENT"
-	RoleModerator  Role = "MODERATOR"
-	RoleSuperAdmin Role = "SUPER_ADMIN"
+	RoleCustomer  Role = "CUSTOMER"
+	RoleMitra     Role = "MITRA"
+	RoleAdmin     Role = "ADMIN"
+	RoleCSAgent   Role = "CS_AGENT"
+	RoleModerator Role = "MODERATOR"
 )
 
 var (

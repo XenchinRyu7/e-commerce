@@ -42,9 +42,9 @@ func (uc *AuthUsecase) Register(ctx context.Context, input RegisterInput) (*Auth
 	email := strings.ToLower(strings.TrimSpace(input.Email))
 	role := input.Role
 	if role == "" {
-		role = domain.RoleBuyer
+		role = domain.RoleCustomer
 	}
-	if role != domain.RoleBuyer && role != domain.RoleSeller {
+	if role != domain.RoleCustomer && role != domain.RoleMitra {
 		return nil, domain.ErrInvalidRole
 	}
 

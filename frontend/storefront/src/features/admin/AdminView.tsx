@@ -14,7 +14,7 @@ export function AdminView({ products, onModerate }: AdminViewProps) {
         <h1 className="text-xl font-semibold tracking-tight">Internal Back-Office (Trust & Safety)</h1>
         <p className="text-xs text-zinc-500">
           Lewat <code className="rounded bg-zinc-100 px-1 py-0.5">internal-admin-gateway (:8090)</code>. Wajib role{" "}
-          <code className="rounded bg-zinc-100 px-1 py-0.5">SUPER_ADMIN</code> /{" "}
+          <code className="rounded bg-zinc-100 px-1 py-0.5">ADMIN</code> /{" "}
           <code className="rounded bg-zinc-100 px-1 py-0.5">MODERATOR</code> & otomatis mencatat{" "}
           <code className="rounded bg-zinc-100 px-1 py-0.5">X-Admin-ID</code>.
         </p>

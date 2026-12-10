@@ -19,9 +19,9 @@ type Claims struct {
 }
 
 var allowedAdminRoles = map[string]bool{
-	"SUPER_ADMIN": true,
-	"MODERATOR":   true,
-	"CS_AGENT":    true,
+	"ADMIN":     true,
+	"MODERATOR": true,
+	"CS_AGENT":  true,
 }
 
 func AdminRBAC(secret string, next http.Handler) http.Handler {

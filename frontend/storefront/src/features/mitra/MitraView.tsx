@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button, Card, Input } from "../../components/ui/primitives";
 
-interface SellerViewProps {
+interface MitraViewProps {
   onCreateProduct: (payload: {
     name: string;
     category: string;
@@ -11,7 +11,7 @@ interface SellerViewProps {
   }) => Promise<void>;
 }
 
-export function SellerView({ onCreateProduct }: SellerViewProps) {
+export function MitraView({ onCreateProduct }: MitraViewProps) {
   const [name, setName] = useState("");
   const [category, setCategory] = useState("Electronics");
   const [description, setDescription] = useState("");
@@ -34,9 +34,10 @@ export function SellerView({ onCreateProduct }: SellerViewProps) {
   return (
     <section className="max-w-lg space-y-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">Seller Studio</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Mitra Studio</h1>
         <p className="text-xs text-zinc-500">
-          Tambah produk baru langsung ke <code className="rounded bg-zinc-100 px-1 py-0.5">product-catalog-service</code>.
+          Kelola etalase toko dan publikasikan produk baru ke{" "}
+          <code className="rounded bg-zinc-100 px-1 py-0.5">product-catalog-service</code>.
         </p>
       </div>
       <Card className="p-6">
