@@ -5,7 +5,7 @@
 Jalur masuk trafik dipisahkan menjadi dua gerbang di Kubernetes agar endpoint internal perusahaan tidak pernah terekspos ke internet publik:
 
 ```text
-[ Buyer / Seller App (Ethereal UI) ]
+[ Buyer / Seller App (React + shadcn/ui) ]
                 │
                 ▼
      [ Public API Gateway :8080 ]  ──▶ Rate Limit, Auth Check
@@ -74,6 +74,6 @@ Frontend dipisahkan menjadi aplikasi mandiri yang hanya berkomunikasi dengan `pu
 apps/storefront/src/
 ├── domain/          # TypeScript types/contracts (Product, Order, User)
 ├── services/        # HTTP API client ke Public API Gateway
-├── components/ui/   # UI primitives (adapter untuk @etherealui/react)
+├── components/ui/   # UI primitives (siap untuk komponen shadcn/ui)
 └── features/        # Fitur terpisah per domain (catalog, orders, auth)
 ```

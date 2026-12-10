@@ -27,7 +27,7 @@ func (r *MemoryProductRepository) seed() {
 		{
 			ID:          "prd_001",
 			MerchantID:  "usr_seller_01",
-			Name:        "Mechanical Keyboard Ethereal 75%",
+			Name:        "Mechanical Keyboard 75% Aluminum",
 			Category:    "Electronics",
 			Description: "Hot-swappable aluminum mechanical keyboard with tactile switches.",
 			PriceIDR:    1250000,

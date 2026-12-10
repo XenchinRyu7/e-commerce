@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Order, Product, User } from "./domain/types";
 import { api } from "./services/api";
-import { Button, Card } from "./components/ui/EtherealPrimitives";
+import { Button, Card } from "./components/ui/primitives";
 
 export function App() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -53,7 +53,7 @@ export function App() {
     <div style={{ maxWidth: 960, margin: "0 auto", padding: 24, fontFamily: "system-ui, sans-serif" }}>
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
         <div>
-          <h1 style={{ margin: 0 }}>Ethereal Commerce</h1>
+          <h1 style={{ margin: 0 }}>E-Commerce Storefront</h1>
           <p style={{ margin: 0, color: "#64748b" }}>Connected via Public API Gateway → Go Microservices</p>
         </div>
         {user ? (

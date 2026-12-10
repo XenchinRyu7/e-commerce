@@ -1,6 +1,6 @@
 # E-Commerce Microservices Platform (Go + Clean Architecture + Kubernetes)
 
-Blueprint & referensi implementasi platform e-commerce berbasis **Microservices (Go)** dengan **Clean Architecture**, pemisahan **Public vs Internal API Gateway**, **Database-per-Service**, **React + TypeScript (ready for `@etherealui/react`)**, serta konfigurasi **Kubernetes** & **GitLab CI/CD**.
+Blueprint & referensi implementasi platform e-commerce berbasis **Microservices (Go)** dengan **Clean Architecture**, pemisahan **Public vs Internal API Gateway**, **Database-per-Service**, **React + TypeScript (ready for `shadcn/ui`)**, serta konfigurasi **Kubernetes** & **GitLab CI/CD**.
 
 > Dirancang khusus dengan **zero external dependency** di layer Go (menggunakan Go 1.22+ Standard Library) agar mudah diadopsi di lingkungan dengan kebijakan firewall/dependency ketat (seperti perbankan/enterprise).
 
@@ -11,7 +11,7 @@ Blueprint & referensi implementasi platform e-commerce berbasis **Microservices 
 ```text
 e-commerce/
 ├── apps/
-│   └── storefront/                 # Frontend React + TypeScript (ready for Ethereal UI)
+│   └── storefront/                 # Frontend React + TypeScript (ready for shadcn/ui)
 ├── services/
 │   ├── auth-service/               # Cluster 1: Auth, JWT/Token, User & Role
 │   ├── product-catalog-service/    # Cluster 2: Master Produk, Stok, Moderasi
@@ -49,7 +49,7 @@ Daftar fase yang sudah diimplementasikan:
 5. **Phase 1.3** — `order-service` (State Machine + integrasi ke catalog service)
 6. **Phase 2.1** — `public-api-gateway` (Reverse proxy untuk Buyer/Seller)
 7. **Phase 2.2** — `internal-admin-gateway` (RBAC internal + Audit Log `X-Admin-ID`)
-8. **Phase 3.1** — `apps/storefront` (React + TS + integrasi siap pakai `@etherealui/react`)
+8. **Phase 3.1** — `frontend/storefront` (React + TS + integrasi siap pakai `shadcn/ui`)
 9. **Phase 3.2** — Database init, `docker-compose.yml`, Kubernetes manifests, & `.gitlab-ci.yml`
 
 Lihat detail perubahan tiap commit dengan:

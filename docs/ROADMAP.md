@@ -20,7 +20,7 @@ Memisahkan jalur trafik eksternal dan internal demi keamanan.
 - **2.2**: `internal-admin-gateway` (Hanya diakses via VPN/Zero-Trust, validasi role admin, inject `X-Admin-ID` + Audit Log).
 
 ## Phase 3 — Frontend, Database-per-Service & K8s CI/CD *(Implemented)*
-- **3.1**: `apps/storefront` (React + TypeScript + clean feature folder, siap dihubungkan dengan `@etherealui/react`).
+- **3.1**: `frontend/storefront` (React + TypeScript + clean feature folder, siap dihubungkan dengan `shadcn/ui`).
 - **3.2**: PostgreSQL Database-per-Service (`auth_db`, `catalog_db`, `order_db`), `docker-compose.yml`, manifest Kubernetes (`deploy/k8s/`), dan pipeline `.gitlab-ci.yml`.
 
 ---

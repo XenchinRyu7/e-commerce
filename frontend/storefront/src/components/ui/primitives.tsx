@@ -1,8 +1,8 @@
 import React from "react";
 
 /**
- * UI Adapter Layer — swap these primitives directly with components from `@etherealui/react`
- * once the package is installed/linked in your environment.
+ * UI Primitives Layer — structured to match `shadcn/ui` (`components/ui/*`).
+ * Replace directly with `npx shadcn@latest add button card` when Tailwind + shadcn/ui is initialized.
  */
 export function Card({ children }: { children: React.ReactNode }) {
   return (
