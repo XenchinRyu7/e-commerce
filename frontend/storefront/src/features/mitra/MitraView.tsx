@@ -1,9 +1,16 @@
 import { useState } from "react";
-import { Button, Card, Input } from "../../components/ui/primitives";
+import type { Order, Product, Shipment } from "../../domain/types";
+import { formatIDR } from "../../utils/format";
+import { Badge, Card } from "../../components/ui/primitives";
+import { MitraInventoryTab } from "./MitraInventoryTab";
+import { MitraOrdersTab } from "./MitraOrdersTab";
 
 interface MitraViewProps {
   shopName?: string;
   shopCity?: string;
+  mitraProducts: Product[];
+  mitraOrders: Order[];
+  shipments: Shipment[];
   onCreateProduct: (payload: {
     name: string;
     category: string;
@@ -11,112 +18,112 @@ interface MitraViewProps {
     price_idr: number;
     stock: number;
   }) => Promise<void>;
+  onUpdateProduct: (id: string, payload: { price_idr: number; stock: number }) => Promise<void>;
+  onDeleteProduct: (id: string) => Promise<void>;
+  onDispatchOrder: (orderId: string) => Promise<void>;
+  onMarkDelivered: (orderId: string) => Promise<void>;
 }
 
-export function MitraView({ shopName, shopCity, onCreateProduct }: MitraViewProps) {
-  const [name, setName] = useState("");
-  const [category, setCategory] = useState("Electronics");
-  const [description, setDescription] = useState("");
-  const [price, setPrice] = useState("250000");
-  const [stock, setStock] = useState("15");
-  const [submitting, setSubmitting] = useState(false);
+export function MitraView({
+  shopName,
+  shopCity,
+  mitraProducts,
+  mitraOrders,
+  shipments,
+  onCreateProduct,
+  onUpdateProduct,
+  onDeleteProduct,
+  onDispatchOrder,
+  onMarkDelivered,
+}: MitraViewProps) {
+  const [tab, setTab] = useState<"inventory" | "orders">("inventory");
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    try {
-      await onCreateProduct({
-        name,
-        category,
-        description,
-        price_idr: Number(price),
-        stock: Number(stock),
-      });
-      setName("");
-      setDescription("");
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  const lowStockCount = mitraProducts.filter((p) => p.stock <= 5).length;
+  const pendingShipCount = mitraOrders.filter((o) => o.status === "PROCESSING").length;
+  const totalRevenue = mitraOrders
+    .filter((o) => o.status !== "CANCELLED")
+    .reduce((sum, o) => sum + o.total_price_idr, 0);
 
   return (
-    <section className="max-w-xl space-y-6">
-      <div className="border-b border-stone-200 pb-5">
-        <h1 className="text-2xl font-bold tracking-tight text-stone-950">Mitra Studio</h1>
-        <p className="mt-1 text-sm text-stone-600">
-          {shopName ? `${shopName} (${shopCity || "Indonesia"})` : "Kelola etalase toko Anda"} : tambahkan produk baru ke
-          katalog NusaMart.
-        </p>
+    <section className="space-y-6">
+      <div className="flex flex-col justify-between gap-3 border-b border-stone-200 pb-5 sm:flex-row sm:items-end">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-bold tracking-tight text-stone-950">
+              {shopName || "Mitra Studio"}
+            </h1>
+            <Badge variant="success">MITRA AKTIF</Badge>
+          </div>
+          <p className="mt-1 text-sm text-stone-600">
+            Dashboard manajemen toko ({shopCity || "Indonesia"}) untuk inventaris SKU dan pemenuhan pesanan.
+          </p>
+        </div>
+
+        <div className="flex gap-2" role="tablist" aria-label="Menu Mitra Studio">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "inventory"}
+            onClick={() => setTab("inventory")}
+            className={`min-h-11 sm:min-h-9 rounded-lg px-4 text-xs font-semibold transition-colors ${
+              tab === "inventory"
+                ? "bg-emerald-700 text-white"
+                : "border border-stone-300 bg-white text-stone-700 hover:bg-stone-100"
+            }`}
+          >
+            Inventaris ({mitraProducts.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "orders"}
+            onClick={() => setTab("orders")}
+            className={`min-h-11 sm:min-h-9 rounded-lg px-4 text-xs font-semibold transition-colors ${
+              tab === "orders"
+                ? "bg-emerald-700 text-white"
+                : "border border-stone-300 bg-white text-stone-700 hover:bg-stone-100"
+            }`}
+          >
+            Pesanan Masuk ({mitraOrders.length})
+          </button>
+        </div>
       </div>
 
-      <Card className="p-6">
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="mitra-name" className="mb-1.5 block text-xs font-semibold text-stone-700">
-              Nama Produk
-            </label>
-            <Input
-              id="mitra-name"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Contoh: Monitor Light Bar Pro"
-            />
-          </div>
+      {/* Store KPI strip */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Card className="p-4">
+          <span className="text-xs font-medium text-stone-600">Total SKU Toko</span>
+          <div className="mt-1.5 text-2xl font-bold tabular-nums text-stone-950">{mitraProducts.length}</div>
+        </Card>
+        <Card className="p-4">
+          <span className="text-xs font-medium text-stone-600">Stok Menipis (&le; 5)</span>
+          <div className="mt-1.5 text-2xl font-bold tabular-nums text-amber-800">{lowStockCount}</div>
+        </Card>
+        <Card className="p-4">
+          <span className="text-xs font-medium text-stone-600">Perlu Dikirim</span>
+          <div className="mt-1.5 text-2xl font-bold tabular-nums text-stone-950">{pendingShipCount}</div>
+        </Card>
+        <Card className="p-4">
+          <span className="text-xs font-medium text-stone-600">Estimasi Omzet</span>
+          <div className="mt-1.5 text-xl font-bold tabular-nums text-emerald-800">{formatIDR(totalRevenue)}</div>
+        </Card>
+      </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="mitra-cat" className="mb-1.5 block text-xs font-semibold text-stone-700">
-                Kategori
-              </label>
-              <Input id="mitra-cat" value={category} onChange={(e) => setCategory(e.target.value)} required />
-            </div>
-            <div>
-              <label htmlFor="mitra-stock" className="mb-1.5 block text-xs font-semibold text-stone-700">
-                Stok Awal
-              </label>
-              <Input
-                id="mitra-stock"
-                type="number"
-                min="1"
-                value={stock}
-                onChange={(e) => setStock(e.target.value)}
-                required
-              />
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="mitra-price" className="mb-1.5 block text-xs font-semibold text-stone-700">
-              Harga (IDR)
-            </label>
-            <Input
-              id="mitra-price"
-              type="number"
-              min="1000"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              required
-            />
-          </div>
-
-          <div>
-            <label htmlFor="mitra-desc" className="mb-1.5 block text-xs font-semibold text-stone-700">
-              Deskripsi Produk
-            </label>
-            <Input
-              id="mitra-desc"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Spesifikasi singkat produk"
-            />
-          </div>
-
-          <Button type="submit" disabled={submitting} className="w-full">
-            {submitting ? "Menyimpan produk..." : "Publikasikan Produk"}
-          </Button>
-        </form>
-      </Card>
+      {tab === "inventory" ? (
+        <MitraInventoryTab
+          products={mitraProducts}
+          onCreate={onCreateProduct}
+          onUpdate={onUpdateProduct}
+          onDelete={onDeleteProduct}
+        />
+      ) : (
+        <MitraOrdersTab
+          orders={mitraOrders}
+          shipments={shipments}
+          onDispatch={onDispatchOrder}
+          onMarkDelivered={onMarkDelivered}
+        />
+      )}
     </section>
   );
 }
