@@ -23,15 +23,19 @@ spec:
           env:
             - name: PORT
               value: "8090"
-            - name: JWT_SECRET
+            - name: INTERNAL_JWT_SECRET
               valueFrom:
                 secretKeyRef:
                   name: ecommerce-secrets
-                  key: JWT_SECRET
+                  key: INTERNAL_JWT_SECRET
+            - name: IAM_SERVICE_URL
+              value: "http://internal-iam-service:8087"
             - name: CATALOG_SERVICE_URL
               value: "http://product-catalog-service:8082"
             - name: ORDER_SERVICE_URL
               value: "http://order-service:8083"
+            - name: PAYMENT_SERVICE_URL
+              value: "http://payment-service:8085"
           resources:
             requests:
               cpu: "25m"

@@ -13,7 +13,7 @@ test-go-services:
   stage: test
   image: golang:1.22-alpine
   script:
-    - for dir in services/auth-service services/product-catalog-service services/order-service services/cart-service services/payment-service services/shipping-service gateways/public-api-gateway gateways/internal-admin-gateway; do
+    - for dir in services/auth-service services/internal-iam-service services/product-catalog-service services/order-service services/cart-service services/payment-service services/shipping-service gateways/public-api-gateway gateways/internal-admin-gateway; do
         echo "Testing $dir..."
         (cd "$dir" && go vet ./... && go test ./...)
       done
@@ -36,6 +36,12 @@ build-auth-service:
   variables:
     SERVICE_DIR: "services/auth-service"
     SERVICE_NAME: "auth-service"
+
+build-internal-iam-service:
+  extends: .build-template
+  variables:
+    SERVICE_DIR: "services/internal-iam-service"
+    SERVICE_NAME: "internal-iam-service"
 
 build-catalog-service:
   extends: .build-template
@@ -85,6 +91,12 @@ build-storefront-ui:
     SERVICE_DIR: "frontend/storefront"
     SERVICE_NAME: "storefront-ui"
 
+build-admin-console:
+  extends: .build-template
+  variables:
+    SERVICE_DIR: "frontend/admin-console"
+    SERVICE_NAME: "admin-console"
+
 # --- Stage 3: Deploy all independent Deployments into your 1 K8s Namespace ---
 deploy-k8s:
   stage: deploy
@@ -94,6 +106,7 @@ deploy-k8s:
   script:
     - kubectl apply -n "$K8S_NAMESPACE" -f deploy/k8s/
     - kubectl apply -n "$K8S_NAMESPACE" -f services/auth-service/k8s/
+    - kubectl apply -n "$K8S_NAMESPACE" -f services/internal-iam-service/k8s/
     - kubectl apply -n "$K8S_NAMESPACE" -f services/product-catalog-service/k8s/
     - kubectl apply -n "$K8S_NAMESPACE" -f services/order-service/k8s/
     - kubectl apply -n "$K8S_NAMESPACE" -f services/cart-service/k8s/
@@ -102,3 +115,4 @@ deploy-k8s:
     - kubectl apply -n "$K8S_NAMESPACE" -f gateways/public-api-gateway/k8s/
     - kubectl apply -n "$K8S_NAMESPACE" -f gateways/internal-admin-gateway/k8s/
     - kubectl apply -n "$K8S_NAMESPACE" -f frontend/storefront/k8s/
+    - kubectl apply -n "$K8S_NAMESPACE" -f frontend/admin-console/k8s/

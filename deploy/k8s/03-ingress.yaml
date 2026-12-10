@@ -23,20 +23,27 @@ spec:
                 port:
                   number: 80
 ---
-# Internal Back-Office Ingress: only bind to internal/VPN ingress class in production
+# Internal Back-Office Ingress: bind to private VPN/Zero-Trust ingress class only
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: ecommerce-internal-admin-ingress
+  name: nusamart-internal-ops-ingress
 spec:
   rules:
-    - host: admin-shop.internal.local
+    - host: ops.nusamart.internal
       http:
         paths:
-          - path: /
+          - path: /internal
             pathType: Prefix
             backend:
               service:
                 name: internal-admin-gateway
                 port:
                   number: 8090
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: admin-console
+                port:
+                  number: 80
