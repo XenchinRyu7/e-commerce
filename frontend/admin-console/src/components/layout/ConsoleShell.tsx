@@ -151,11 +151,13 @@ export function ConsoleShell({ staff, refreshing, onRefresh, onLogout, children 
             <span className="truncate text-sm font-semibold text-slate-900">
               {routeTitles[location.pathname] ?? "Internal Operations"}
             </span>
-            <StatusTag tone="slate">internal-admin-gateway:8090</StatusTag>
+            <span className="hidden sm:inline-flex">
+              <StatusTag tone="slate">internal-admin-gateway:8090</StatusTag>
+            </span>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Button variant="outline" compact onClick={onRefresh} disabled={refreshing}>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button variant="outline" compact onClick={onRefresh} disabled={refreshing} className="whitespace-nowrap">
               <RefreshCw aria-hidden="true" className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
               <span>Muat ulang</span>
             </Button>
