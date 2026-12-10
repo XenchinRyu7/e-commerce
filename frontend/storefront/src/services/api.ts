@@ -31,7 +31,7 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
 
 export const api = {
   // Cluster 1: Auth
-  register: (payload: { name: string; email: string; password: string; role: "CUSTOMER" | "MITRA" }) =>
+  register: (payload: { name: string; email: string; password: string }) =>
     request<{ user: User; access_token: string }>("/api/v1/auth/register", {
       method: "POST",
       body: JSON.stringify(payload),
@@ -42,6 +42,13 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ email, password }),
     }),
+
+  upgradeToMitra: (token: string, payload: { shop_name: string; shop_city: string }) =>
+    request<{ user: User; access_token: string }>(
+      "/api/v1/auth/upgrade-mitra",
+      { method: "POST", body: JSON.stringify(payload) },
+      token
+    ),
 
   // Cluster 2: Catalog
   listProducts: () => request<Product[]>("/api/v1/products"),

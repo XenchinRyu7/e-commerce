@@ -25,8 +25,13 @@ export function Navbar({
   const links = [
     { to: "/", label: "Beranda", icon: Store, end: true },
     { to: "/orders", label: `Pesanan (${orderCount})`, icon: Package, end: false },
-    { to: "/mitra", label: "Mitra Studio", icon: Plus, end: false },
-    { to: "/admin", label: "Admin", icon: ShieldAlert, end: false },
+    {
+      to: "/mitra",
+      label: user.role === "MITRA" ? "Mitra Studio" : "Buka Toko",
+      icon: Plus,
+      end: false,
+    },
+    ...(user.role === "ADMIN" ? [{ to: "/admin", label: "Admin Console", icon: ShieldAlert, end: false }] : []),
   ];
 
   return (
@@ -61,7 +66,7 @@ export function Navbar({
           </Button>
 
           <div className="flex items-center gap-2 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs">
-            <span className="font-medium text-zinc-900">{user.name}</span>
+            <span className="font-medium text-zinc-900">{user.shop_name || user.name}</span>
             <Badge variant="outline">{user.role}</Badge>
           </div>
 

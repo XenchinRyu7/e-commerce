@@ -10,8 +10,6 @@ import (
 	"auth-service/internal/domain"
 )
 
-// MemoryUserRepository implements domain.UserRepository in-memory for zero-dependency startup.
-// Swap with a PostgresUserRepository implementing the exact same interface when DB driver is enabled.
 type MemoryUserRepository struct {
 	mu      sync.RWMutex
 	byID    map[string]*domain.User
@@ -28,13 +26,14 @@ func NewMemoryUserRepository() *MemoryUserRepository {
 }
 
 func (r *MemoryUserRepository) seed() {
-	sum := sha256.Sum256([]byte("ecom-salt:password123"))
+	// Strong default password meeting policy: NusaMart@2026!
+	sum := sha256.Sum256([]byte("ecom-salt:NusaMart@2026!"))
 	defaultPass := hex.EncodeToString(sum[:])
 	now := time.Now().UTC()
 
 	seeds := []*domain.User{
 		{ID: "usr_customer_01", Name: "Budi Santoso", Email: "customer@nusamart.id", PasswordHash: defaultPass, Role: domain.RoleCustomer, CreatedAt: now},
-		{ID: "usr_mitra_01", Name: "Mitra Nusantara", Email: "mitra@nusamart.id", PasswordHash: defaultPass, Role: domain.RoleMitra, CreatedAt: now},
+		{ID: "usr_mitra_01", Name: "Mitra Nusantara", Email: "mitra@nusamart.id", PasswordHash: defaultPass, Role: domain.RoleMitra, ShopName: "Nusantara Tech Official", ShopCity: "Jakarta Selatan", CreatedAt: now},
 		{ID: "usr_admin_01", Name: "Admin NusaMart", Email: "admin@nusamart.id", PasswordHash: defaultPass, Role: domain.RoleAdmin, CreatedAt: now},
 	}
 	for _, u := range seeds {
@@ -75,4 +74,22 @@ func (r *MemoryUserRepository) FindByID(_ context.Context, id string) (*domain.U
 		return nil, domain.ErrUserNotFound
 	}
 	return user, nil
+}
+
+func (r *MemoryUserRepository) UpgradeToMitra(_ context.Context, id, shopName, shopCity string) (*domain.User, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	user, ok := r.byID[id]
+	if !ok {
+		return nil, domain.ErrUserNotFound
+	}
+	if user.Role == domain.RoleMitra {
+		return nil, domain.ErrAlreadyMitra
+	}
+	user.Role = domain.RoleMitra
+	user.ShopName = shopName
+	user.ShopCity = shopCity
+	cp := *user
+	return &cp, nil
 }

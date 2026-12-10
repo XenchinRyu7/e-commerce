@@ -3,6 +3,8 @@ export interface User {
   name: string;
   email: string;
   role: "CUSTOMER" | "MITRA" | "ADMIN" | "CS_AGENT" | "MODERATOR";
+  shop_name?: string;
+  shop_city?: string;
 }
 
 export interface Product {

@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { Check, Circle } from "lucide-react";
 import type { User } from "../domain/types";
 import { api } from "../services/api";
+import { evaluatePassword } from "../utils/password";
 import { AuthShell } from "../components/layout/AuthShell";
 import { Button, Input } from "../components/ui/primitives";
 
@@ -14,18 +16,23 @@ export function RegisterPage({ onSuccess }: RegisterPageProps) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<"CUSTOMER" | "MITRA">("CUSTOMER");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const pwCheck = useMemo(() => evaluatePassword(password), [password]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!pwCheck.isValid) {
+      setError("Password belum memenuhi seluruh kriteria keamanan.");
+      return;
+    }
     setError("");
     setLoading(true);
     try {
-      const res = await api.register({ name, email, password, role });
+      const res = await api.register({ name, email, password });
       onSuccess(res.user, res.access_token);
-      navigate(res.user.role === "MITRA" ? "/mitra" : "/");
+      navigate("/");
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -34,37 +41,15 @@ export function RegisterPage({ onSuccess }: RegisterPageProps) {
   };
 
   return (
-    <AuthShell title="Buat akun NusaMart" subtitle="Pilih jenis akun dan lengkapi data diri Anda.">
+    <AuthShell
+      title="Daftar akun NusaMart"
+      subtitle="Mulai sebagai Customer — Anda bisa buka toko & upgrade ke Mitra kapan saja."
+    >
       {error && (
         <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label className="mb-1.5 block text-xs font-medium text-zinc-700">Jenis Akun</label>
-          <div className="grid grid-cols-2 gap-2">
-            {(
-              [
-                { value: "CUSTOMER", label: "Customer" },
-                { value: "MITRA", label: "Mitra Toko" },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setRole(opt.value)}
-                className={`rounded-md border py-2 text-xs font-medium transition-colors cursor-pointer ${
-                  role === opt.value
-                    ? "border-emerald-600 bg-emerald-50 text-emerald-700"
-                    : "border-zinc-200 text-zinc-600 hover:bg-zinc-50"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
         <div>
           <label className="mb-1.5 block text-xs font-medium text-zinc-700">Nama Lengkap</label>
           <Input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Contoh: Budi Santoso" />
@@ -87,16 +72,33 @@ export function RegisterPage({ onSuccess }: RegisterPageProps) {
           <Input
             type="password"
             required
-            minLength={6}
             autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Minimal 6 karakter"
+            placeholder="Contoh: NusaMart@2026!"
           />
+
+          <ul className="mt-2.5 space-y-1 rounded-md border border-zinc-200 bg-zinc-50 p-3">
+            {pwCheck.rules.map((rule) => (
+              <li
+                key={rule.id}
+                className={`flex items-center gap-2 text-[11px] ${
+                  rule.valid ? "text-emerald-700 font-medium" : "text-zinc-500"
+                }`}
+              >
+                {rule.valid ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Circle className="h-3 w-3 text-zinc-300" />}
+                <span>{rule.label}</span>
+              </li>
+            ))}
+          </ul>
         </div>
 
-        <Button type="submit" disabled={loading} className="w-full bg-emerald-600 text-white hover:bg-emerald-700">
-          {loading ? "Mendaftar..." : "Daftar"}
+        <Button
+          type="submit"
+          disabled={loading || !pwCheck.isValid}
+          className="w-full bg-emerald-600 text-white hover:bg-emerald-700"
+        >
+          {loading ? "Mendaftar..." : "Daftar Sekarang"}
         </Button>
       </form>
 

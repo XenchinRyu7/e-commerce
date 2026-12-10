@@ -9,7 +9,8 @@ import { CatalogView } from "./features/catalog/CatalogView";
 import { CartDrawer } from "./features/cart/CartDrawer";
 import { OrdersView } from "./features/orders/OrdersView";
 import { MitraView } from "./features/mitra/MitraView";
-import { AdminView } from "./features/admin/AdminView";
+import { OpenShopView } from "./features/mitra/OpenShopView";
+import { AdminDashboard, type AuditEntry } from "./features/admin/AdminDashboard";
 
 const SESSION_KEY = "nusamart_session_v1";
 
@@ -26,6 +27,7 @@ export function App() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [shipments, setShipments] = useState<Shipment[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
 
   const [selectedCourier, setSelectedCourier] = useState("JNE_REG");
   const [selectedPayment, setSelectedPayment] = useState("VA_BCA");
@@ -70,7 +72,7 @@ export function App() {
     }
   }, []);
 
-  const handleAuthSuccess = (u: User, jwt: string) => {
+  const persistSession = (u: User, jwt: string) => {
     setUser(u);
     setToken(jwt);
     localStorage.setItem(SESSION_KEY, JSON.stringify({ user: u, token: jwt }));
@@ -90,11 +92,11 @@ export function App() {
     <Routes>
       <Route
         path="/login"
-        element={isAuthed ? <Navigate to="/" replace /> : <LoginPage onSuccess={handleAuthSuccess} />}
+        element={isAuthed ? <Navigate to="/" replace /> : <LoginPage onSuccess={persistSession} />}
       />
       <Route
         path="/register"
-        element={isAuthed ? <Navigate to="/" replace /> : <RegisterPage onSuccess={handleAuthSuccess} />}
+        element={isAuthed ? <Navigate to="/" replace /> : <RegisterPage onSuccess={persistSession} />}
       />
       <Route
         path="/*"
@@ -184,28 +186,59 @@ export function App() {
                   <Route
                     path="/mitra"
                     element={
-                      <MitraView
-                        onCreateProduct={async (payload) => {
-                          try {
-                            await api.createProduct(token, payload);
-                            await refreshAll(token);
-                            navigate("/");
-                            notify("ok", "Produk berhasil dipublikasikan.");
-                          } catch (err) {
-                            notify("err", (err as Error).message);
-                          }
-                        }}
-                      />
+                      user!.role === "MITRA" ? (
+                        <MitraView
+                          onCreateProduct={async (payload) => {
+                            try {
+                              await api.createProduct(token, payload);
+                              await refreshAll(token);
+                              navigate("/");
+                              notify("ok", "Produk berhasil dipublikasikan.");
+                            } catch (err) {
+                              notify("err", (err as Error).message);
+                            }
+                          }}
+                        />
+                      ) : (
+                        <OpenShopView
+                          onUpgrade={async (shopName, shopCity) => {
+                            try {
+                              const res = await api.upgradeToMitra(token, {
+                                shop_name: shopName,
+                                shop_city: shopCity,
+                              });
+                              persistSession(res.user, res.access_token);
+                              notify("ok", `Toko "${shopName}" aktif! Akun Anda kini berstatus MITRA.`);
+                            } catch (err) {
+                              notify("err", (err as Error).message);
+                            }
+                          }}
+                        />
+                      )
                     }
                   />
                   <Route
                     path="/admin"
                     element={
-                      <AdminView
+                      <AdminDashboard
+                        user={user!}
                         products={products}
+                        orders={orders}
+                        payments={payments}
+                        auditLogs={auditLogs}
                         onModerate={async (productId, status) => {
                           try {
                             await api.moderateProduct(token, productId, status, "Policy compliance review");
+                            setAuditLogs((prev) => [
+                              {
+                                id: `${Date.now()}`,
+                                adminId: user!.id,
+                                action: `MODERATE_${status}`,
+                                target: productId,
+                                timestamp: new Date().toLocaleTimeString("id-ID"),
+                              },
+                              ...prev,
+                            ]);
                             await refreshAll(token);
                             notify("ok", `Produk ${productId} diubah ke ${status} (Audit log tercatat).`);
                           } catch (err) {
