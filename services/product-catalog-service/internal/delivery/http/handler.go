@@ -26,6 +26,11 @@ func (h *ProductHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/products", h.Create)
 	mux.HandleFunc("POST /api/v1/products/{id}/reserve", h.ReserveStock)
 
+	// Mitra management routes
+	mux.HandleFunc("GET /api/v1/mitra/products", h.ListMitraProducts)
+	mux.HandleFunc("PATCH /api/v1/mitra/products/{id}", h.UpdateMitraProduct)
+	mux.HandleFunc("DELETE /api/v1/mitra/products/{id}", h.DeleteMitraProduct)
+
 	// Internal Back-Office routes (reachable only through internal-admin-gateway)
 	mux.HandleFunc("GET /internal/v1/products", h.ListAllInternal)
 	mux.HandleFunc("PATCH /internal/v1/products/{id}/moderate", h.Moderate)
@@ -110,6 +115,72 @@ func (h *ProductHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httputil.WriteJSON(w, http.StatusCreated, item)
+}
+
+func (h *ProductHandler) ListMitraProducts(w http.ResponseWriter, r *http.Request) {
+	merchantID := r.Header.Get(middleware.HeaderUserID)
+	if merchantID == "" || r.Header.Get(middleware.HeaderUserRole) != "MITRA" {
+		httputil.WriteError(w, http.StatusForbidden, "FORBIDDEN", "mitra role required")
+		return
+	}
+	items, err := h.uc.ListByMerchant(r.Context(), merchantID)
+	if err != nil {
+		httputil.WriteError(w, http.StatusInternalServerError, "INTERNAL_ERROR", err.Error())
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, items)
+}
+
+func (h *ProductHandler) UpdateMitraProduct(w http.ResponseWriter, r *http.Request) {
+	merchantID := r.Header.Get(middleware.HeaderUserID)
+	if merchantID == "" || r.Header.Get(middleware.HeaderUserRole) != "MITRA" {
+		httputil.WriteError(w, http.StatusForbidden, "FORBIDDEN", "mitra role required")
+		return
+	}
+	var req struct {
+		Name        string `json:"name"`
+		Category    string `json:"category"`
+		Description string `json:"description"`
+		PriceIDR    int64  `json:"price_idr"`
+		Stock       int    `json:"stock"`
+	}
+	if err := httputil.DecodeJSON(r, &req); err != nil {
+		httputil.WriteError(w, http.StatusBadRequest, "INVALID_PAYLOAD", err.Error())
+		return
+	}
+	item, err := h.uc.Update(r.Context(), r.PathValue("id"), merchantID, req.PriceIDR, req.Stock, req.Name, req.Category, req.Description)
+	if err != nil {
+		switch {
+		case errors.Is(err, domain.ErrProductNotFound):
+			httputil.WriteError(w, http.StatusNotFound, "NOT_FOUND", err.Error())
+		case errors.Is(err, domain.ErrNotProductOwner):
+			httputil.WriteError(w, http.StatusForbidden, "FORBIDDEN", err.Error())
+		default:
+			httputil.WriteError(w, http.StatusInternalServerError, "INTERNAL_ERROR", err.Error())
+		}
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, item)
+}
+
+func (h *ProductHandler) DeleteMitraProduct(w http.ResponseWriter, r *http.Request) {
+	merchantID := r.Header.Get(middleware.HeaderUserID)
+	if merchantID == "" || r.Header.Get(middleware.HeaderUserRole) != "MITRA" {
+		httputil.WriteError(w, http.StatusForbidden, "FORBIDDEN", "mitra role required")
+		return
+	}
+	if err := h.uc.Delete(r.Context(), r.PathValue("id"), merchantID); err != nil {
+		switch {
+		case errors.Is(err, domain.ErrProductNotFound):
+			httputil.WriteError(w, http.StatusNotFound, "NOT_FOUND", err.Error())
+		case errors.Is(err, domain.ErrNotProductOwner):
+			httputil.WriteError(w, http.StatusForbidden, "FORBIDDEN", err.Error())
+		default:
+			httputil.WriteError(w, http.StatusInternalServerError, "INTERNAL_ERROR", err.Error())
+		}
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, map[string]string{"deleted": r.PathValue("id")})
 }
 
 func (h *ProductHandler) ReserveStock(w http.ResponseWriter, r *http.Request) {

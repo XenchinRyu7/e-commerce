@@ -47,9 +47,10 @@ func (c *HTTPCatalogClient) ReserveStock(ctx context.Context, productID string, 
 	var envelope struct {
 		Success bool `json:"success"`
 		Data    struct {
-			ID       string `json:"id"`
-			Name     string `json:"name"`
-			PriceIDR int64  `json:"price_idr"`
+			ID         string `json:"id"`
+			MerchantID string `json:"merchant_id"`
+			Name       string `json:"name"`
+			PriceIDR   int64  `json:"price_idr"`
 		} `json:"data"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&envelope); err != nil {
@@ -57,8 +58,9 @@ func (c *HTTPCatalogClient) ReserveStock(ctx context.Context, productID string, 
 	}
 
 	return &domain.ReservedProduct{
-		ID:       envelope.Data.ID,
-		Name:     envelope.Data.Name,
-		PriceIDR: envelope.Data.PriceIDR,
+		ID:         envelope.Data.ID,
+		MerchantID: envelope.Data.MerchantID,
+		Name:       envelope.Data.Name,
+		PriceIDR:   envelope.Data.PriceIDR,
 	}, nil
 }

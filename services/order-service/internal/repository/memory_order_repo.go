@@ -54,6 +54,20 @@ func (r *MemoryOrderRepository) ListByBuyer(_ context.Context, buyerID string) (
 	return out, nil
 }
 
+func (r *MemoryOrderRepository) ListByMerchant(_ context.Context, merchantID string) ([]*domain.Order, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	out := make([]*domain.Order, 0)
+	for _, o := range r.orders {
+		if o.MerchantID == merchantID {
+			cp := *o
+			out = append(out, &cp)
+		}
+	}
+	return out, nil
+}
+
 func (r *MemoryOrderRepository) UpdateStatus(_ context.Context, id string, status domain.OrderStatus) (*domain.Order, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
