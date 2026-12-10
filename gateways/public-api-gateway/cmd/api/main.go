@@ -28,6 +28,9 @@ func main() {
 	authProxy := mustReverseProxy(getEnv("AUTH_SERVICE_URL", "http://localhost:8081"))
 	catalogProxy := mustReverseProxy(getEnv("CATALOG_SERVICE_URL", "http://localhost:8082"))
 	orderProxy := mustReverseProxy(getEnv("ORDER_SERVICE_URL", "http://localhost:8083"))
+	cartProxy := mustReverseProxy(getEnv("CART_SERVICE_URL", "http://localhost:8084"))
+	paymentProxy := mustReverseProxy(getEnv("PAYMENT_SERVICE_URL", "http://localhost:8085"))
+	shippingProxy := mustReverseProxy(getEnv("SHIPPING_SERVICE_URL", "http://localhost:8086"))
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
@@ -43,6 +46,12 @@ func main() {
 	// Order routes (requires valid JWT)
 	mux.Handle("/api/v1/orders", authMiddleware(jwtSecret, true, orderProxy))
 	mux.Handle("/api/v1/orders/", authMiddleware(jwtSecret, true, orderProxy))
+	// Cart, Payment & Shipping routes (Phase 4)
+	mux.Handle("/api/v1/cart", authMiddleware(jwtSecret, true, cartProxy))
+	mux.Handle("/api/v1/cart/", authMiddleware(jwtSecret, true, cartProxy))
+	mux.Handle("/api/v1/payments", authMiddleware(jwtSecret, true, paymentProxy))
+	mux.Handle("/api/v1/payments/", authMiddleware(jwtSecret, true, paymentProxy))
+	mux.Handle("/api/v1/shipping/", authMiddleware(jwtSecret, false, shippingProxy))
 
 	handler := corsMiddleware(loggingMiddleware("public-api-gateway", mux))
 	log.Printf("public-api-gateway listening on :%s", port)

@@ -13,7 +13,7 @@ test-go-services:
   stage: test
   image: golang:1.22-alpine
   script:
-    - for dir in services/auth-service services/product-catalog-service services/order-service gateways/public-api-gateway gateways/internal-admin-gateway; do
+    - for dir in services/auth-service services/product-catalog-service services/order-service services/cart-service services/payment-service services/shipping-service gateways/public-api-gateway gateways/internal-admin-gateway; do
         echo "Testing $dir..."
         (cd "$dir" && go vet ./... && go test ./...)
       done
@@ -49,6 +49,24 @@ build-order-service:
     SERVICE_DIR: "services/order-service"
     SERVICE_NAME: "order-service"
 
+build-cart-service:
+  extends: .build-template
+  variables:
+    SERVICE_DIR: "services/cart-service"
+    SERVICE_NAME: "cart-service"
+
+build-payment-service:
+  extends: .build-template
+  variables:
+    SERVICE_DIR: "services/payment-service"
+    SERVICE_NAME: "payment-service"
+
+build-shipping-service:
+  extends: .build-template
+  variables:
+    SERVICE_DIR: "services/shipping-service"
+    SERVICE_NAME: "shipping-service"
+
 build-public-gateway:
   extends: .build-template
   variables:
@@ -78,6 +96,9 @@ deploy-k8s:
     - kubectl apply -n "$K8S_NAMESPACE" -f services/auth-service/k8s/
     - kubectl apply -n "$K8S_NAMESPACE" -f services/product-catalog-service/k8s/
     - kubectl apply -n "$K8S_NAMESPACE" -f services/order-service/k8s/
+    - kubectl apply -n "$K8S_NAMESPACE" -f services/cart-service/k8s/
+    - kubectl apply -n "$K8S_NAMESPACE" -f services/payment-service/k8s/
+    - kubectl apply -n "$K8S_NAMESPACE" -f services/shipping-service/k8s/
     - kubectl apply -n "$K8S_NAMESPACE" -f gateways/public-api-gateway/k8s/
     - kubectl apply -n "$K8S_NAMESPACE" -f gateways/internal-admin-gateway/k8s/
     - kubectl apply -n "$K8S_NAMESPACE" -f frontend/storefront/k8s/
