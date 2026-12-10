@@ -1,0 +1,20 @@
+# Binaries & build outputs
+bin/
+dist/
+*.exe
+*.out
+
+# Node / Frontend
+node_modules/
+apps/storefront/dist/
+apps/storefront/.env.local
+
+# Env & secrets
+.env
+*.local
+
+# IDE & OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
