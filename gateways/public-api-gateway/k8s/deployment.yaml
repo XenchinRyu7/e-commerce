@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: public-api-gateway
+  labels:
+    app: public-api-gateway
+    tier: gateway-public
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: public-api-gateway
+  template:
+    metadata:
+      labels:
+        app: public-api-gateway
+    spec:
+      containers:
+        - name: public-api-gateway
+          image: registry.internal/e-commerce/public-api-gateway:latest
+          ports:
+            - containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: ecommerce-secrets
+                  key: JWT_SECRET
+            - name: AUTH_SERVICE_URL
+              value: "http://auth-service:8081"
+            - name: CATALOG_SERVICE_URL
+              value: "http://product-catalog-service:8082"
+            - name: ORDER_SERVICE_URL
+              value: "http://order-service:8083"
+          resources:
+            requests:
+              cpu: "25m"
+              memory: "32Mi"
+            limits:
+              cpu: "100m"
+              memory: "64Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: public-api-gateway
+spec:
+  selector:
+    app: public-api-gateway
+  ports:
+    - port: 8080
+      targetPort: 8080
