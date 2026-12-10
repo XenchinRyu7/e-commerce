@@ -1,0 +1,76 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./infra/postgres/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+
+  auth-service:
+    build:
+      context: ./services/auth-service
+    environment:
+      PORT: "8081"
+      JWT_SECRET: "dev-secret-change-in-production"
+    ports:
+      - "8081:8081"
+
+  product-catalog-service:
+    build:
+      context: ./services/product-catalog-service
+    environment:
+      PORT: "8082"
+    ports:
+      - "8082:8082"
+
+  order-service:
+    build:
+      context: ./services/order-service
+    environment:
+      PORT: "8083"
+      CATALOG_SERVICE_URL: "http://product-catalog-service:8082"
+    depends_on:
+      - product-catalog-service
+    ports:
+      - "8083:8083"
+
+  public-api-gateway:
+    build:
+      context: ./gateways/public-api-gateway
+    environment:
+      PORT: "8080"
+      JWT_SECRET: "dev-secret-change-in-production"
+      AUTH_SERVICE_URL: "http://auth-service:8081"
+      CATALOG_SERVICE_URL: "http://product-catalog-service:8082"
+      ORDER_SERVICE_URL: "http://order-service:8083"
+    depends_on:
+      - auth-service
+      - product-catalog-service
+      - order-service
+    ports:
+      - "8080:8080"
+
+  internal-admin-gateway:
+    build:
+      context: ./gateways/internal-admin-gateway
+    environment:
+      PORT: "8090"
+      JWT_SECRET: "dev-secret-change-in-production"
+      CATALOG_SERVICE_URL: "http://product-catalog-service:8082"
+      ORDER_SERVICE_URL: "http://order-service:8083"
+    depends_on:
+      - product-catalog-service
+      - order-service
+    ports:
+      - "8090:8090"
+
+  storefront-ui:
+    build:
+      context: ./frontend/storefront
+    depends_on:
+      - public-api-gateway
+    ports:
+      - "3000:80"

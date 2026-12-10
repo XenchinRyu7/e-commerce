@@ -1,0 +1,83 @@
+# GitLab CI/CD Pipeline Template (Single Namespace Kubernetes Deployment)
+# Set CI/CD Variables in GitLab: K8S_NAMESPACE, CI_REGISTRY_IMAGE, KUBECONFIG
+stages:
+  - test
+  - build
+  - deploy
+
+variables:
+  K8S_NAMESPACE: "your-assigned-namespace"
+
+# --- Stage 1: Test standalone Go modules ---
+test-go-services:
+  stage: test
+  image: golang:1.22-alpine
+  script:
+    - for dir in services/auth-service services/product-catalog-service services/order-service gateways/public-api-gateway gateways/internal-admin-gateway; do
+        echo "Testing $dir..."
+        (cd "$dir" && go vet ./... && go test ./...)
+      done
+
+# --- Stage 2: Build Docker images (example using Kaniko — no Docker-in-Docker needed!) ---
+.build-template:
+  stage: build
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
+  script:
+    - /kaniko/executor
+      --context "${CI_PROJECT_DIR}/${SERVICE_DIR}"
+      --dockerfile "${CI_PROJECT_DIR}/${SERVICE_DIR}/Dockerfile"
+      --destination "${CI_REGISTRY_IMAGE}/${SERVICE_NAME}:${CI_COMMIT_SHORT_SHA}"
+      --destination "${CI_REGISTRY_IMAGE}/${SERVICE_NAME}:latest"
+
+build-auth-service:
+  extends: .build-template
+  variables:
+    SERVICE_DIR: "services/auth-service"
+    SERVICE_NAME: "auth-service"
+
+build-catalog-service:
+  extends: .build-template
+  variables:
+    SERVICE_DIR: "services/product-catalog-service"
+    SERVICE_NAME: "product-catalog-service"
+
+build-order-service:
+  extends: .build-template
+  variables:
+    SERVICE_DIR: "services/order-service"
+    SERVICE_NAME: "order-service"
+
+build-public-gateway:
+  extends: .build-template
+  variables:
+    SERVICE_DIR: "gateways/public-api-gateway"
+    SERVICE_NAME: "public-api-gateway"
+
+build-internal-gateway:
+  extends: .build-template
+  variables:
+    SERVICE_DIR: "gateways/internal-admin-gateway"
+    SERVICE_NAME: "internal-admin-gateway"
+
+build-storefront-ui:
+  extends: .build-template
+  variables:
+    SERVICE_DIR: "frontend/storefront"
+    SERVICE_NAME: "storefront-ui"
+
+# --- Stage 3: Deploy all independent Deployments into your 1 K8s Namespace ---
+deploy-k8s:
+  stage: deploy
+  image: bitnami/kubectl:latest
+  only:
+    - main
+  script:
+    - kubectl apply -n "$K8S_NAMESPACE" -f deploy/k8s/
+    - kubectl apply -n "$K8S_NAMESPACE" -f services/auth-service/k8s/
+    - kubectl apply -n "$K8S_NAMESPACE" -f services/product-catalog-service/k8s/
+    - kubectl apply -n "$K8S_NAMESPACE" -f services/order-service/k8s/
+    - kubectl apply -n "$K8S_NAMESPACE" -f gateways/public-api-gateway/k8s/
+    - kubectl apply -n "$K8S_NAMESPACE" -f gateways/internal-admin-gateway/k8s/
+    - kubectl apply -n "$K8S_NAMESPACE" -f frontend/storefront/k8s/
