@@ -1,0 +1,136 @@
+package repository
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	"github.com/saefulrdevs/e-commerce/services/product-catalog-service/internal/domain"
+)
+
+type MemoryProductRepository struct {
+	mu    sync.RWMutex
+	items map[string]*domain.Product
+}
+
+func NewMemoryProductRepository() *MemoryProductRepository {
+	repo := &MemoryProductRepository{
+		items: make(map[string]*domain.Product),
+	}
+	repo.seed()
+	return repo
+}
+
+func (r *MemoryProductRepository) seed() {
+	now := time.Now().UTC()
+	seeds := []*domain.Product{
+		{
+			ID:          "prd_001",
+			MerchantID:  "usr_seller_01",
+			Name:        "Mechanical Keyboard Ethereal 75%",
+			Category:    "Electronics",
+			Description: "Hot-swappable aluminum mechanical keyboard with tactile switches.",
+			PriceIDR:    1250000,
+			Stock:       25,
+			Status:      domain.StatusActive,
+			CreatedAt:   now,
+			UpdatedAt:   now,
+		},
+		{
+			ID:          "prd_002",
+			MerchantID:  "usr_seller_01",
+			Name:        "USB-C GaN Charger 100W",
+			Category:    "Accessories",
+			Description: "Compact 3-port GaN fast charger for laptops and phones.",
+			PriceIDR:    450000,
+			Stock:       50,
+			Status:      domain.StatusActive,
+			CreatedAt:   now,
+			UpdatedAt:   now,
+		},
+		{
+			ID:          "prd_003",
+			MerchantID:  "usr_seller_01",
+			Name:        "Ergonomic Desk Mat Matte Black",
+			Category:    "Workspace",
+			Description: "Water-resistant vegan leather desk mat 90x40cm.",
+			PriceIDR:    185000,
+			Stock:       100,
+			Status:      domain.StatusActive,
+			CreatedAt:   now,
+			UpdatedAt:   now,
+		},
+	}
+	for _, p := range seeds {
+		r.items[p.ID] = p
+	}
+}
+
+func (r *MemoryProductRepository) ListActive(_ context.Context) ([]*domain.Product, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	out := make([]*domain.Product, 0, len(r.items))
+	for _, p := range r.items {
+		if p.Status == domain.StatusActive {
+			cp := *p
+			out = append(out, &cp)
+		}
+	}
+	return out, nil
+}
+
+func (r *MemoryProductRepository) FindByID(_ context.Context, id string) (*domain.Product, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	p, ok := r.items[id]
+	if !ok {
+		return nil, domain.ErrProductNotFound
+	}
+	cp := *p
+	return &cp, nil
+}
+
+func (r *MemoryProductRepository) Create(_ context.Context, p *domain.Product) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	cp := *p
+	r.items[p.ID] = &cp
+	return nil
+}
+
+func (r *MemoryProductRepository) ReserveStock(_ context.Context, id string, qty int) (*domain.Product, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	p, ok := r.items[id]
+	if !ok {
+		return nil, domain.ErrProductNotFound
+	}
+	if p.Status != domain.StatusActive {
+		return nil, domain.ErrProductBlocked
+	}
+	if p.Stock < qty {
+		return nil, domain.ErrInsufficientStock
+	}
+	p.Stock -= qty
+	p.UpdatedAt = time.Now().UTC()
+	cp := *p
+	return &cp, nil
+}
+
+func (r *MemoryProductRepository) UpdateStatus(_ context.Context, id string, status domain.ProductStatus) (*domain.Product, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	p, ok := r.items[id]
+	if !ok {
+		return nil, domain.ErrProductNotFound
+	}
+	p.Status = status
+	p.UpdatedAt = time.Now().UTC()
+	cp := *p
+	return &cp, nil
+}
