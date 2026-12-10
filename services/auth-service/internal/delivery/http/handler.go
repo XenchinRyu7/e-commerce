@@ -4,10 +4,10 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/saefulrdevs/e-commerce/pkg/httputil"
-	"github.com/saefulrdevs/e-commerce/pkg/middleware"
-	"github.com/saefulrdevs/e-commerce/services/auth-service/internal/domain"
-	"github.com/saefulrdevs/e-commerce/services/auth-service/internal/usecase"
+	"auth-service/internal/shared/httputil"
+	"auth-service/internal/shared/middleware"
+	"auth-service/internal/domain"
+	"auth-service/internal/usecase"
 )
 
 type AuthHandler struct {

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/saefulrdevs/e-commerce/services/product-catalog-service/internal/domain"
+	"product-catalog-service/internal/domain"
 )
 
 type ProductUsecase struct {

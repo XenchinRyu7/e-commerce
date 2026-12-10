@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/saefulrdevs/e-commerce/services/order-service/internal/domain"
+	"order-service/internal/domain"
 )
 
 // HTTPCatalogClient implements domain.CatalogClient over HTTP (inter-service call).

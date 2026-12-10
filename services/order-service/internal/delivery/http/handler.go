@@ -4,10 +4,10 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/saefulrdevs/e-commerce/pkg/httputil"
-	"github.com/saefulrdevs/e-commerce/pkg/middleware"
-	"github.com/saefulrdevs/e-commerce/services/order-service/internal/domain"
-	"github.com/saefulrdevs/e-commerce/services/order-service/internal/usecase"
+	"order-service/internal/shared/httputil"
+	"order-service/internal/shared/middleware"
+	"order-service/internal/domain"
+	"order-service/internal/usecase"
 )
 
 type OrderHandler struct {

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/saefulrdevs/e-commerce/pkg/auth"
-	"github.com/saefulrdevs/e-commerce/services/auth-service/internal/domain"
+	"auth-service/internal/shared/auth"
+	"auth-service/internal/domain"
 )
 
 type AuthUsecase struct {

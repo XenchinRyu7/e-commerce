@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/saefulrdevs/e-commerce/services/order-service/internal/domain"
+	"order-service/internal/domain"
 )
 
 type MemoryOrderRepository struct {

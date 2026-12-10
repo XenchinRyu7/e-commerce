@@ -6,10 +6,10 @@ import (
 	"os"
 	"time"
 
-	"github.com/saefulrdevs/e-commerce/pkg/middleware"
-	httpdelivery "github.com/saefulrdevs/e-commerce/services/auth-service/internal/delivery/http"
-	"github.com/saefulrdevs/e-commerce/services/auth-service/internal/repository"
-	"github.com/saefulrdevs/e-commerce/services/auth-service/internal/usecase"
+	"auth-service/internal/shared/middleware"
+	httpdelivery "auth-service/internal/delivery/http"
+	"auth-service/internal/repository"
+	"auth-service/internal/usecase"
 )
 
 func main() {

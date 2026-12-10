@@ -5,10 +5,10 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/saefulrdevs/e-commerce/pkg/httputil"
-	"github.com/saefulrdevs/e-commerce/pkg/middleware"
-	"github.com/saefulrdevs/e-commerce/services/product-catalog-service/internal/domain"
-	"github.com/saefulrdevs/e-commerce/services/product-catalog-service/internal/usecase"
+	"product-catalog-service/internal/shared/httputil"
+	"product-catalog-service/internal/shared/middleware"
+	"product-catalog-service/internal/domain"
+	"product-catalog-service/internal/usecase"
 )
 
 type ProductHandler struct {

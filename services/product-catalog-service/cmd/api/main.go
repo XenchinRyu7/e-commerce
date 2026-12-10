@@ -5,10 +5,10 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/saefulrdevs/e-commerce/pkg/middleware"
-	httpdelivery "github.com/saefulrdevs/e-commerce/services/product-catalog-service/internal/delivery/http"
-	"github.com/saefulrdevs/e-commerce/services/product-catalog-service/internal/repository"
-	"github.com/saefulrdevs/e-commerce/services/product-catalog-service/internal/usecase"
+	"product-catalog-service/internal/shared/middleware"
+	httpdelivery "product-catalog-service/internal/delivery/http"
+	"product-catalog-service/internal/repository"
+	"product-catalog-service/internal/usecase"
 )
 
 func main() {

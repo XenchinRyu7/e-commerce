@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/saefulrdevs/e-commerce/services/auth-service/internal/domain"
+	"auth-service/internal/domain"
 )
 
 // MemoryUserRepository implements domain.UserRepository in-memory for zero-dependency startup.
