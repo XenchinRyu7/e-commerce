@@ -2,7 +2,9 @@ export interface User {
   id: string;
   name: string;
   email: string;
-  role: "BUYER" | "SELLER" | "CS_AGENT" | "MODERATOR" | "SUPER_ADMIN";
+  role: "CUSTOMER" | "MITRA";
+  shop_name?: string;
+  shop_city?: string;
 }
 
 export interface Product {

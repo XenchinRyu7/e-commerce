@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: internal-iam-service
+  labels:
+    app: internal-iam-service
+    zone: internal
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: internal-iam-service
+  template:
+    metadata:
+      labels:
+        app: internal-iam-service
+        zone: internal
+    spec:
+      containers:
+        - name: internal-iam-service
+          image: registry.internal/nusamart/internal-iam-service:latest
+          ports:
+            - containerPort: 8087
+          env:
+            - name: PORT
+              value: "8087"
+            - name: INTERNAL_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: ecommerce-secrets
+                  key: INTERNAL_JWT_SECRET
+          resources:
+            requests:
+              cpu: "25m"
+              memory: "32Mi"
+            limits:
+              cpu: "100m"
+              memory: "64Mi"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8087
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: internal-iam-service
+spec:
+  selector:
+    app: internal-iam-service
+  ports:
+    - port: 8087
+      targetPort: 8087

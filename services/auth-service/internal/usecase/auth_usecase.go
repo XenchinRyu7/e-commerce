@@ -7,9 +7,10 @@ import (
 	"encoding/hex"
 	"strings"
 	"time"
+	"unicode"
 
-	"auth-service/internal/shared/auth"
 	"auth-service/internal/domain"
+	"auth-service/internal/shared/auth"
 )
 
 type AuthUsecase struct {
@@ -39,21 +40,18 @@ type AuthResult struct {
 }
 
 func (uc *AuthUsecase) Register(ctx context.Context, input RegisterInput) (*AuthResult, error) {
-	email := strings.ToLower(strings.TrimSpace(input.Email))
-	role := input.Role
-	if role == "" {
-		role = domain.RoleBuyer
-	}
-	if role != domain.RoleBuyer && role != domain.RoleSeller {
-		return nil, domain.ErrInvalidRole
+	if !isStrongPassword(input.Password) {
+		return nil, domain.ErrWeakPassword
 	}
 
+	email := strings.ToLower(strings.TrimSpace(input.Email))
+	// Tokopedia-style onboarding: every new user starts as CUSTOMER and can upgrade to MITRA by opening a shop.
 	user := &domain.User{
 		ID:           generateID("usr"),
 		Name:         strings.TrimSpace(input.Name),
 		Email:        email,
 		PasswordHash: hashPassword(input.Password),
-		Role:         role,
+		Role:         domain.RoleCustomer,
 		CreatedAt:    time.Now().UTC(),
 	}
 
@@ -84,6 +82,18 @@ func (uc *AuthUsecase) Login(ctx context.Context, email, password string) (*Auth
 	return &AuthResult{User: user, AccessToken: token}, nil
 }
 
+func (uc *AuthUsecase) UpgradeToMitra(ctx context.Context, userID, shopName, shopCity string) (*AuthResult, error) {
+	user, err := uc.repo.UpgradeToMitra(ctx, userID, strings.TrimSpace(shopName), strings.TrimSpace(shopCity))
+	if err != nil {
+		return nil, err
+	}
+	token, err := uc.issueToken(user)
+	if err != nil {
+		return nil, err
+	}
+	return &AuthResult{User: user, AccessToken: token}, nil
+}
+
 func (uc *AuthUsecase) GetProfile(ctx context.Context, userID string) (*domain.User, error) {
 	return uc.repo.FindByID(ctx, userID)
 }
@@ -97,7 +107,26 @@ func (uc *AuthUsecase) issueToken(user *domain.User) (string, error) {
 	}, uc.jwtSecret)
 }
 
-// Note: In production, swap this with bcrypt/argon2id once approved in internal registry.
+func isStrongPassword(p string) bool {
+	if len(p) < 8 {
+		return false
+	}
+	var hasUpper, hasLower, hasDigit, hasSpecial bool
+	for _, r := range p {
+		switch {
+		case unicode.IsUpper(r):
+			hasUpper = true
+		case unicode.IsLower(r):
+			hasLower = true
+		case unicode.IsDigit(r):
+			hasDigit = true
+		case unicode.IsPunct(r) || unicode.IsSymbol(r):
+			hasSpecial = true
+		}
+	}
+	return hasUpper && hasLower && hasDigit && hasSpecial
+}
+
 func hashPassword(raw string) string {
 	sum := sha256.Sum256([]byte("ecom-salt:" + raw))
 	return hex.EncodeToString(sum[:])

@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: admin-console
+  labels:
+    app: admin-console
+    zone: internal
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: admin-console
+  template:
+    metadata:
+      labels:
+        app: admin-console
+        zone: internal
+    spec:
+      containers:
+        - name: admin-console
+          image: registry.internal/nusamart/admin-console:latest
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: "25m"
+              memory: "32Mi"
+            limits:
+              cpu: "100m"
+              memory: "64Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: admin-console
+spec:
+  selector:
+    app: admin-console
+  ports:
+    - port: 80
+      targetPort: 80

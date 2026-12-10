@@ -1,6 +1,6 @@
 import React from "react";
 
-type ButtonVariant = "default" | "outline" | "secondary" | "destructive" | "ghost";
+type ButtonVariant = "primary" | "outline" | "secondary" | "destructive" | "ghost";
 type ButtonSize = "default" | "sm" | "icon";
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -9,28 +9,30 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variantClasses: Record<ButtonVariant, string> = {
-  default: "bg-zinc-900 text-zinc-50 hover:bg-zinc-800 shadow-xs",
-  outline: "border border-zinc-200 bg-white text-zinc-900 hover:bg-zinc-50",
-  secondary: "bg-zinc-100 text-zinc-900 hover:bg-zinc-200/80",
-  destructive: "bg-red-600 text-white hover:bg-red-700",
-  ghost: "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900",
+  primary: "bg-emerald-700 text-white hover:bg-emerald-800 active:bg-emerald-900",
+  outline: "border border-stone-300 bg-white text-stone-800 hover:bg-stone-100 active:bg-stone-200",
+  secondary: "bg-stone-200 text-stone-900 hover:bg-stone-300 active:bg-stone-400/50",
+  destructive: "bg-red-700 text-white hover:bg-red-800 active:bg-red-900",
+  ghost: "text-stone-700 hover:bg-stone-100 hover:text-stone-950 active:bg-stone-200",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
-  default: "h-9 px-4 py-2 text-sm",
-  sm: "h-8 px-3 text-xs",
-  icon: "h-9 w-9",
+  default: "min-h-11 sm:min-h-10 px-4 py-2 text-sm",
+  sm: "min-h-11 sm:min-h-9 px-3.5 py-1.5 text-xs",
+  icon: "h-11 w-11 sm:h-9 sm:w-9",
 };
 
 export function Button({
-  variant = "default",
+  variant = "primary",
   size = "default",
+  type = "button",
   className = "",
   ...props
 }: ButtonProps) {
   return (
     <button
-      className={`inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 disabled:pointer-events-none disabled:opacity-50 cursor-pointer ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
+      type={type}
+      className={`inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors disabled:opacity-50 ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
       {...props}
     />
   );
@@ -44,7 +46,7 @@ export function Card({
   className?: string;
 }) {
   return (
-    <div className={`rounded-lg border border-zinc-200 bg-white text-zinc-950 ${className}`}>
+    <div className={`rounded-xl border border-stone-200 bg-white text-stone-900 ${className}`}>
       {children}
     </div>
   );
@@ -52,22 +54,19 @@ export function Card({
 
 export function Badge({
   children,
-  variant = "default",
+  variant = "neutral",
 }: {
   children: React.ReactNode;
-  variant?: "default" | "success" | "warning" | "destructive" | "outline";
+  variant?: "neutral" | "success" | "warning" | "destructive";
 }) {
   const styles = {
-    default: "bg-zinc-900 text-zinc-50",
-    success: "bg-emerald-50 text-emerald-700 border border-emerald-200",
-    warning: "bg-amber-50 text-amber-700 border border-amber-200",
-    destructive: "bg-red-50 text-red-700 border border-red-200",
-    outline: "border border-zinc-200 text-zinc-600 bg-white",
+    neutral: "border border-stone-300 bg-stone-100 text-stone-700",
+    success: "border border-emerald-300 bg-emerald-50 text-emerald-800",
+    warning: "border border-amber-300 bg-amber-50 text-amber-800",
+    destructive: "border border-red-300 bg-red-50 text-red-800",
   };
   return (
-    <span
-      className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium tracking-tight ${styles[variant]}`}
-    >
+    <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${styles[variant]}`}>
       {children}
     </span>
   );
@@ -76,7 +75,7 @@ export function Badge({
 export function Input({ className = "", ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
-      className={`flex h-9 w-full rounded-md border border-zinc-200 bg-white px-3 py-1 text-sm text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 disabled:opacity-50 ${className}`}
+      className={`flex min-h-11 sm:min-h-10 w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm text-stone-900 placeholder:text-stone-500 disabled:bg-stone-100 disabled:opacity-60 ${className}`}
       {...props}
     />
   );

@@ -6,6 +6,8 @@ dist/
 
 # Node / Frontend
 node_modules/
+frontend/storefront/dist/
+frontend/admin-console/dist/
 apps/storefront/dist/
 apps/storefront/.env.local
 

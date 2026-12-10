@@ -1,0 +1,69 @@
+package usecase
+
+import (
+	"context"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
+	"strings"
+	"time"
+
+	"internal-iam-service/internal/domain"
+	"internal-iam-service/internal/token"
+)
+
+type AuthUsecase struct {
+	staff    domain.StaffRepository
+	secret   string
+	tokenTTL time.Duration
+}
+
+func NewAuthUsecase(staff domain.StaffRepository, secret string, ttl time.Duration) *AuthUsecase {
+	return &AuthUsecase{staff: staff, secret: secret, tokenTTL: ttl}
+}
+
+type LoginResult struct {
+	Staff       *domain.Staff `json:"staff"`
+	AccessToken string        `json:"access_token"`
+	ExpiresAt   int64         `json:"expires_at"`
+}
+
+func (uc *AuthUsecase) Login(ctx context.Context, email, password string) (*LoginResult, error) {
+	s, err := uc.staff.FindByEmail(ctx, strings.ToLower(strings.TrimSpace(email)))
+	if err != nil {
+		return nil, domain.ErrInvalidCredentials
+	}
+	if subtle.ConstantTimeCompare([]byte(HashPassword(s.Salt, password)), []byte(s.PasswordHash)) != 1 {
+		return nil, domain.ErrInvalidCredentials
+	}
+	if !s.Active {
+		return nil, domain.ErrStaffInactive
+	}
+
+	exp := time.Now().Add(uc.tokenTTL).Unix()
+	tok, err := token.Sign(token.Claims{
+		Subject:  s.ID,
+		Email:    s.Email,
+		Role:     string(s.Role),
+		Audience: "internal",
+		Expiry:   exp,
+	}, uc.secret)
+	if err != nil {
+		return nil, err
+	}
+	return &LoginResult{Staff: s, AccessToken: tok, ExpiresAt: exp}, nil
+}
+
+func (uc *AuthUsecase) Me(ctx context.Context, staffID string) (*domain.Staff, error) {
+	return uc.staff.FindByID(ctx, staffID)
+}
+
+func (uc *AuthUsecase) ListStaff(ctx context.Context) ([]*domain.Staff, error) {
+	return uc.staff.List(ctx)
+}
+
+// HashPassword uses a per-account salt. Swap with argon2id once an approved library is available internally.
+func HashPassword(salt, raw string) string {
+	sum := sha256.Sum256([]byte(salt + ":" + raw))
+	return hex.EncodeToString(sum[:])
+}

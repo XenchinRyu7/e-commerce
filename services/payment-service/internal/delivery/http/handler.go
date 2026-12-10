@@ -22,6 +22,18 @@ func (h *PaymentHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/payments", h.List)
 	mux.HandleFunc("POST /api/v1/payments", h.Create)
 	mux.HandleFunc("POST /api/v1/payments/{id}/pay", h.ConfirmPay)
+
+	// Internal Back-Office route (reachable only through internal-admin-gateway)
+	mux.HandleFunc("GET /internal/v1/payments", h.ListAllInternal)
+}
+
+func (h *PaymentHandler) ListAllInternal(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get("X-Admin-ID") == "" {
+		writeErr(w, http.StatusForbidden, "FORBIDDEN", "missing X-Admin-ID header")
+		return
+	}
+	items, _ := h.uc.ListByBuyer(r.Context(), "")
+	writeJSON(w, http.StatusOK, items)
 }
 
 func (h *PaymentHandler) Health(w http.ResponseWriter, _ *http.Request) {
@@ -29,7 +41,12 @@ func (h *PaymentHandler) Health(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (h *PaymentHandler) List(w http.ResponseWriter, r *http.Request) {
-	items, _ := h.uc.ListByBuyer(r.Context(), r.Header.Get("X-User-ID"))
+	buyerID := r.Header.Get("X-User-ID")
+	if buyerID == "" {
+		writeErr(w, http.StatusUnauthorized, "UNAUTHORIZED", "missing authenticated user context")
+		return
+	}
+	items, _ := h.uc.ListByBuyer(r.Context(), buyerID)
 	writeJSON(w, http.StatusOK, items)
 }
 

@@ -8,12 +8,10 @@ import (
 
 type Role string
 
+// Public-zone roles only. Internal staff roles live in internal-iam-service and never touch this service.
 const (
-	RoleBuyer      Role = "BUYER"
-	RoleSeller     Role = "SELLER"
-	RoleCSAgent    Role = "CS_AGENT"
-	RoleModerator  Role = "MODERATOR"
-	RoleSuperAdmin Role = "SUPER_ADMIN"
+	RoleCustomer Role = "CUSTOMER"
+	RoleMitra    Role = "MITRA"
 )
 
 var (
@@ -21,6 +19,8 @@ var (
 	ErrEmailAlreadyExists = errors.New("email already registered")
 	ErrInvalidCredentials = errors.New("invalid email or password")
 	ErrInvalidRole        = errors.New("invalid role")
+	ErrWeakPassword       = errors.New("password must be at least 8 chars with uppercase, lowercase, number, and special character")
+	ErrAlreadyMitra       = errors.New("account is already a Mitra")
 )
 
 type User struct {
@@ -29,6 +29,8 @@ type User struct {
 	Email        string    `json:"email"`
 	PasswordHash string    `json:"-"`
 	Role         Role      `json:"role"`
+	ShopName     string    `json:"shop_name,omitempty"`
+	ShopCity     string    `json:"shop_city,omitempty"`
 	CreatedAt    time.Time `json:"created_at"`
 }
 
@@ -37,4 +39,5 @@ type UserRepository interface {
 	Create(ctx context.Context, user *User) error
 	FindByEmail(ctx context.Context, email string) (*User, error)
 	FindByID(ctx context.Context, id string) (*User, error)
+	UpgradeToMitra(ctx context.Context, id, shopName, shopCity string) (*User, error)
 }
