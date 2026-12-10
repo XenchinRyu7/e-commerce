@@ -58,6 +58,23 @@ export const api = {
   ) =>
     request<Product>("/api/v1/products", { method: "POST", body: JSON.stringify(payload) }, token),
 
+  listMitraProducts: (token: string) => request<Product[]>("/api/v1/mitra/products", {}, token),
+
+  updateMitraProduct: (
+    token: string,
+    productId: string,
+    payload: { name?: string; category?: string; description?: string; price_idr?: number; stock?: number }
+  ) =>
+    request<Product>(`/api/v1/mitra/products/${productId}`, { method: "PATCH", body: JSON.stringify(payload) }, token),
+
+  deleteMitraProduct: (token: string, productId: string) =>
+    request<{ deleted: string }>(`/api/v1/mitra/products/${productId}`, { method: "DELETE" }, token),
+
+  listMitraOrders: (token: string) => request<Order[]>("/api/v1/mitra/orders", {}, token),
+
+  updateOrderStatus: (token: string, orderId: string, status: Order["status"]) =>
+    request<Order>(`/api/v1/orders/${orderId}/status`, { method: "PATCH", body: JSON.stringify({ status }) }, token),
+
   getCart: (token: string) => request<Cart>("/api/v1/cart", {}, token),
 
   addToCart: (token: string, item: CartItem) =>

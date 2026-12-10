@@ -24,6 +24,8 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /internal/v1/auth/login", h.login)
 	mux.HandleFunc("GET /internal/v1/auth/me", h.me)
 	mux.HandleFunc("GET /internal/v1/staff", h.listStaff)
+	mux.HandleFunc("POST /internal/v1/staff", h.createStaff)
+	mux.HandleFunc("PATCH /internal/v1/staff/{id}/status", h.setStaffStatus)
 	mux.HandleFunc("POST /internal/v1/audit-logs", h.recordAudit)
 	mux.HandleFunc("GET /internal/v1/audit-logs", h.listAudit)
 }
@@ -68,6 +70,46 @@ func (h *Handler) listStaff(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, items)
+}
+
+func (h *Handler) createStaff(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Name     string           `json:"name"`
+		Email    string           `json:"email"`
+		Password string           `json:"password"`
+		Role     domain.StaffRole `json:"role"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Name == "" || req.Email == "" || len(req.Password) < 8 {
+		writeErr(w, http.StatusBadRequest, "INVALID_PAYLOAD", "name, email, and password (min 8 chars) are required")
+		return
+	}
+	st, err := h.auth.CreateStaff(r.Context(), req.Name, req.Email, req.Password, req.Role)
+	switch {
+	case errors.Is(err, domain.ErrEmailExists):
+		writeErr(w, http.StatusConflict, "EMAIL_EXISTS", err.Error())
+	case errors.Is(err, domain.ErrInvalidStaffRole):
+		writeErr(w, http.StatusBadRequest, "INVALID_ROLE", err.Error())
+	case err != nil:
+		writeErr(w, http.StatusInternalServerError, "INTERNAL_ERROR", err.Error())
+	default:
+		writeJSON(w, http.StatusCreated, st)
+	}
+}
+
+func (h *Handler) setStaffStatus(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Active bool `json:"active"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, "INVALID_PAYLOAD", "active boolean is required")
+		return
+	}
+	st, err := h.auth.SetStaffActive(r.Context(), r.PathValue("id"), req.Active)
+	if err != nil {
+		writeErr(w, http.StatusNotFound, "NOT_FOUND", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
 }
 
 func (h *Handler) recordAudit(w http.ResponseWriter, r *http.Request) {

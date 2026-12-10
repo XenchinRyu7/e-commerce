@@ -37,6 +37,7 @@ func (uc *OrderUsecase) CreateOrder(ctx context.Context, in CreateOrderInput) (*
 	order := &domain.Order{
 		ID:          generateID("ord"),
 		BuyerID:     in.BuyerID,
+		MerchantID:  reserved.MerchantID,
 		ProductID:   reserved.ID,
 		ProductName: reserved.Name,
 		Quantity:    in.Quantity,
@@ -55,6 +56,14 @@ func (uc *OrderUsecase) CreateOrder(ctx context.Context, in CreateOrderInput) (*
 
 func (uc *OrderUsecase) ListMyOrders(ctx context.Context, buyerID string) ([]*domain.Order, error) {
 	return uc.repo.ListByBuyer(ctx, buyerID)
+}
+
+func (uc *OrderUsecase) ListMerchantOrders(ctx context.Context, merchantID string) ([]*domain.Order, error) {
+	return uc.repo.ListByMerchant(ctx, merchantID)
+}
+
+func (uc *OrderUsecase) ForceStatus(ctx context.Context, orderID string, next domain.OrderStatus) (*domain.Order, error) {
+	return uc.repo.UpdateStatus(ctx, orderID, next)
 }
 
 func (uc *OrderUsecase) TransitionStatus(ctx context.Context, orderID string, next domain.OrderStatus) (*domain.Order, error) {

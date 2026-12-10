@@ -13,10 +13,11 @@ interface ConsoleShellProps {
 }
 
 const routeTitles: Record<string, string> = {
-  "/": "Operational Overview",
+  "/": "Dashboard Admin Overview",
+  "/monitor": "Dashboard Monitor Layanan",
   "/moderation": "Trust & Safety Moderation",
   "/orders": "Orders & Escrow Monitor",
-  "/staff": "Internal Staff Directory",
+  "/governance": "Dashboard Governance & RBAC",
   "/audit": "Immutable Audit Log",
 };
 
@@ -43,7 +44,8 @@ export function ConsoleShell({ staff, refreshing, onRefresh, onLogout, children 
     {
       label: "Operations",
       items: [
-        { to: "/", text: "Overview", end: true },
+        { to: "/", text: "Admin Overview", end: true },
+        { to: "/monitor", text: "System Monitor", end: false },
         { to: "/moderation", text: "Trust & Safety", end: false },
         { to: "/orders", text: "Orders & Escrow", end: false },
       ],
@@ -53,7 +55,7 @@ export function ConsoleShell({ staff, refreshing, onRefresh, onLogout, children 
           {
             label: "Governance",
             items: [
-              { to: "/staff", text: "Staff Directory", end: false },
+              { to: "/governance", text: "Governance & RBAC", end: false },
               { to: "/audit", text: "Audit Log", end: false },
             ],
           },

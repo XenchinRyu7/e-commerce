@@ -35,6 +35,18 @@ func (uc *ProductUsecase) ListAll(ctx context.Context) ([]*domain.Product, error
 	return uc.repo.ListAll(ctx)
 }
 
+func (uc *ProductUsecase) ListByMerchant(ctx context.Context, merchantID string) ([]*domain.Product, error) {
+	return uc.repo.ListByMerchant(ctx, merchantID)
+}
+
+func (uc *ProductUsecase) Update(ctx context.Context, id, merchantID string, priceIDR int64, stock int, name, category, desc string) (*domain.Product, error) {
+	return uc.repo.Update(ctx, id, merchantID, priceIDR, stock, strings.TrimSpace(name), strings.TrimSpace(category), strings.TrimSpace(desc))
+}
+
+func (uc *ProductUsecase) Delete(ctx context.Context, id, merchantID string) error {
+	return uc.repo.Delete(ctx, id, merchantID)
+}
+
 func (uc *ProductUsecase) GetByID(ctx context.Context, id string) (*domain.Product, error) {
 	return uc.repo.FindByID(ctx, id)
 }

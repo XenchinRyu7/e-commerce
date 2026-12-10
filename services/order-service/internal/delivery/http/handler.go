@@ -23,9 +23,45 @@ func (h *OrderHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/orders", h.List)
 	mux.HandleFunc("POST /api/v1/orders", h.Create)
 	mux.HandleFunc("PATCH /api/v1/orders/{id}/status", h.UpdateStatus)
+	mux.HandleFunc("GET /api/v1/mitra/orders", h.ListMitraOrders)
 
-	// Internal Back-Office route (reachable only through internal-admin-gateway)
+	// Internal Back-Office routes (reachable only through internal-admin-gateway)
 	mux.HandleFunc("GET /internal/v1/orders", h.ListAllInternal)
+	mux.HandleFunc("PATCH /internal/v1/orders/{id}/status", h.OverrideStatusInternal)
+}
+
+func (h *OrderHandler) ListMitraOrders(w http.ResponseWriter, r *http.Request) {
+	merchantID := r.Header.Get(middleware.HeaderUserID)
+	if merchantID == "" || r.Header.Get(middleware.HeaderUserRole) != "MITRA" {
+		httputil.WriteError(w, http.StatusForbidden, "FORBIDDEN", "mitra role required")
+		return
+	}
+	orders, err := h.uc.ListMerchantOrders(r.Context(), merchantID)
+	if err != nil {
+		httputil.WriteError(w, http.StatusInternalServerError, "INTERNAL_ERROR", err.Error())
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, orders)
+}
+
+func (h *OrderHandler) OverrideStatusInternal(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get(middleware.HeaderAdminID) == "" {
+		httputil.WriteError(w, http.StatusForbidden, "FORBIDDEN", "missing X-Admin-ID header")
+		return
+	}
+	var req struct {
+		Status domain.OrderStatus `json:"status"`
+	}
+	if err := httputil.DecodeJSON(r, &req); err != nil || req.Status == "" {
+		httputil.WriteError(w, http.StatusBadRequest, "INVALID_PAYLOAD", "status is required")
+		return
+	}
+	order, err := h.uc.ForceStatus(r.Context(), r.PathValue("id"), req.Status)
+	if err != nil {
+		httputil.WriteError(w, http.StatusNotFound, "NOT_FOUND", err.Error())
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, order)
 }
 
 func (h *OrderHandler) ListAllInternal(w http.ResponseWriter, r *http.Request) {

@@ -27,6 +27,7 @@ var (
 type Order struct {
 	ID          string      `json:"id"`
 	BuyerID     string      `json:"buyer_id"`
+	MerchantID  string      `json:"merchant_id"`
 	ProductID   string      `json:"product_id"`
 	ProductName string      `json:"product_name"`
 	Quantity    int         `json:"quantity"`
@@ -58,14 +59,16 @@ type OrderRepository interface {
 	Create(ctx context.Context, order *Order) error
 	FindByID(ctx context.Context, id string) (*Order, error)
 	ListByBuyer(ctx context.Context, buyerID string) ([]*Order, error)
+	ListByMerchant(ctx context.Context, merchantID string) ([]*Order, error)
 	UpdateStatus(ctx context.Context, id string, status OrderStatus) (*Order, error)
 }
 
 // ReservedProduct is the response contract from product-catalog-service.
 type ReservedProduct struct {
-	ID       string
-	Name     string
-	PriceIDR int64
+	ID         string
+	MerchantID string
+	Name       string
+	PriceIDR   int64
 }
 
 // CatalogClient is the outbound port for inter-service calls to product-catalog-service.

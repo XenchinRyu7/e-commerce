@@ -84,3 +84,27 @@ func (r *MemoryStaffRepository) List(_ context.Context) ([]*domain.Staff, error)
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out, nil
 }
+
+func (r *MemoryStaffRepository) Create(_ context.Context, s *domain.Staff) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, exists := r.byEmail[s.Email]; exists {
+		return domain.ErrEmailExists
+	}
+	cp := *s
+	r.byID[s.ID] = &cp
+	r.byEmail[s.Email] = &cp
+	return nil
+}
+
+func (r *MemoryStaffRepository) SetActive(_ context.Context, id string, active bool) (*domain.Staff, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	s, ok := r.byID[id]
+	if !ok {
+		return nil, domain.ErrStaffNotFound
+	}
+	s.Active = active
+	cp := *s
+	return &cp, nil
+}

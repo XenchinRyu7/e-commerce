@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
@@ -60,6 +61,35 @@ func (uc *AuthUsecase) Me(ctx context.Context, staffID string) (*domain.Staff, e
 
 func (uc *AuthUsecase) ListStaff(ctx context.Context) ([]*domain.Staff, error) {
 	return uc.staff.List(ctx)
+}
+
+func (uc *AuthUsecase) CreateStaff(ctx context.Context, name, email, password string, role domain.StaffRole) (*domain.Staff, error) {
+	switch role {
+	case domain.RoleSuperAdmin, domain.RoleTrustSafety, domain.RoleCSAgent, domain.RoleFinanceOps:
+	default:
+		return nil, domain.ErrInvalidStaffRole
+	}
+	b := make([]byte, 4)
+	_, _ = rand.Read(b)
+	salt := hex.EncodeToString(b)
+	st := &domain.Staff{
+		ID:           "stf_" + salt[:6],
+		Name:         strings.TrimSpace(name),
+		Email:        strings.ToLower(strings.TrimSpace(email)),
+		Role:         role,
+		Active:       true,
+		Salt:         salt,
+		PasswordHash: HashPassword(salt, password),
+		CreatedAt:    time.Now().UTC(),
+	}
+	if err := uc.staff.Create(ctx, st); err != nil {
+		return nil, err
+	}
+	return st, nil
+}
+
+func (uc *AuthUsecase) SetStaffActive(ctx context.Context, id string, active bool) (*domain.Staff, error) {
+	return uc.staff.SetActive(ctx, id, active)
 }
 
 // HashPassword uses a per-account salt. Swap with argon2id once an approved library is available internally.

@@ -21,6 +21,8 @@ export function App() {
   const [cartOpen, setCartOpen] = useState(false);
 
   const [products, setProducts] = useState<Product[]>([]);
+  const [mitraProducts, setMitraProducts] = useState<Product[]>([]);
+  const [mitraOrders, setMitraOrders] = useState<Order[]>([]);
   const [rates, setRates] = useState<ShippingRate[]>([]);
   const [cart, setCart] = useState<Cart | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -40,7 +42,7 @@ export function App() {
     window.setTimeout(() => setToast(null), 4000);
   };
 
-  const refreshAll = async (jwt: string) => {
+  const refreshAll = async (jwt: string, role?: User["role"]) => {
     setLoading(true);
     setLoadError("");
     try {
@@ -58,6 +60,15 @@ export function App() {
       setOrders(o);
       setPayments(p);
       setShipments(s);
+
+      if ((role ?? user?.role) === "MITRA") {
+        const [mp, mo] = await Promise.all([api.listMitraProducts(jwt), api.listMitraOrders(jwt)]);
+        setMitraProducts(mp);
+        setMitraOrders(mo);
+      } else {
+        setMitraProducts([]);
+        setMitraOrders([]);
+      }
     } catch (err) {
       setLoadError((err as Error).message);
     } finally {
@@ -72,7 +83,7 @@ export function App() {
       const saved = JSON.parse(raw) as { user: User; token: string };
       setUser(saved.user);
       setToken(saved.token);
-      void refreshAll(saved.token);
+      void refreshAll(saved.token, saved.user.role);
     } catch {
       localStorage.removeItem(SESSION_KEY);
     }
@@ -82,7 +93,7 @@ export function App() {
     setUser(u);
     setToken(jwt);
     localStorage.setItem(SESSION_KEY, JSON.stringify({ user: u, token: jwt }));
-    void refreshAll(jwt);
+    void refreshAll(jwt, u.role);
   };
 
   const handleLogout = () => {
@@ -202,12 +213,50 @@ export function App() {
                         <MitraView
                           shopName={user!.shop_name}
                           shopCity={user!.shop_city}
+                          mitraProducts={mitraProducts}
+                          mitraOrders={mitraOrders}
+                          shipments={shipments}
                           onCreateProduct={async (payload) => {
                             try {
                               await api.createProduct(token, payload);
-                              await refreshAll(token);
-                              navigate("/");
-                              notify("ok", "Produk berhasil dipublikasikan.");
+                              await refreshAll(token, "MITRA");
+                              notify("ok", "Produk berhasil dipublikasikan ke katalog.");
+                            } catch (err) {
+                              notify("err", (err as Error).message);
+                            }
+                          }}
+                          onUpdateProduct={async (id, payload) => {
+                            try {
+                              await api.updateMitraProduct(token, id, payload);
+                              await refreshAll(token, "MITRA");
+                              notify("ok", `SKU ${id} berhasil diperbarui.`);
+                            } catch (err) {
+                              notify("err", (err as Error).message);
+                            }
+                          }}
+                          onDeleteProduct={async (id) => {
+                            try {
+                              await api.deleteMitraProduct(token, id);
+                              await refreshAll(token, "MITRA");
+                              notify("ok", `SKU ${id} dihapus dari katalog.`);
+                            } catch (err) {
+                              notify("err", (err as Error).message);
+                            }
+                          }}
+                          onDispatchOrder={async (orderId) => {
+                            try {
+                              const ship = await api.requestPickup(token, orderId, selectedCourier);
+                              await refreshAll(token, "MITRA");
+                              notify("ok", `Resi ${ship.awb_number} diterbitkan (${ship.courier}).`);
+                            } catch (err) {
+                              notify("err", (err as Error).message);
+                            }
+                          }}
+                          onMarkDelivered={async (orderId) => {
+                            try {
+                              await api.updateOrderStatus(token, orderId, "DELIVERED");
+                              await refreshAll(token, "MITRA");
+                              notify("ok", `Pesanan ${orderId} ditandai tiba.`);
                             } catch (err) {
                               notify("err", (err as Error).message);
                             }

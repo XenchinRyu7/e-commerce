@@ -1,4 +1,4 @@
-import type { ApiEnvelope, AuditEntry, Order, Payment, Product, Staff } from "../domain/types";
+import type { ApiEnvelope, AuditEntry, Order, Payment, Product, ServiceHealth, Staff, StaffRole } from "../domain/types";
 
 const BASE = import.meta.env.VITE_INTERNAL_API_BASE_URL ?? "";
 
@@ -40,10 +40,21 @@ export const internalApi = {
 
   listOrders: (token: string) => req<Order[]>("/internal/v1/orders", {}, token),
 
+  overrideOrderStatus: (token: string, orderId: string, status: string) =>
+    req<Order>(`/internal/v1/orders/${orderId}/status`, { method: "PATCH", body: JSON.stringify({ status }) }, token),
+
   listPayments: (token: string) => req<Payment[]>("/internal/v1/payments", {}, token),
 
   listStaff: (token: string) => req<Staff[]>("/internal/v1/staff", {}, token),
 
+  createStaff: (token: string, payload: { name: string; email: string; password: string; role: StaffRole }) =>
+    req<Staff>("/internal/v1/staff", { method: "POST", body: JSON.stringify(payload) }, token),
+
+  setStaffActive: (token: string, staffId: string, active: boolean) =>
+    req<Staff>(`/internal/v1/staff/${staffId}/status`, { method: "PATCH", body: JSON.stringify({ active }) }, token),
+
   listAuditLogs: (token: string, limit = 100) =>
     req<AuditEntry[]>(`/internal/v1/audit-logs?limit=${limit}`, {}, token),
+
+  systemHealth: (token: string) => req<ServiceHealth[]>("/internal/v1/system/health", {}, token),
 };
