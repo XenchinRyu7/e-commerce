@@ -54,6 +54,14 @@ export interface AuditEntry {
   created_at: string;
 }
 
+export interface ServiceHealth {
+  name: string;
+  zone: string;
+  status: "UP" | "DOWN";
+  latency_ms: number;
+  checked_at: string;
+}
+
 export interface ApiEnvelope<T> {
   success: boolean;
   data?: T;

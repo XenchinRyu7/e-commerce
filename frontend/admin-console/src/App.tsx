@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
-import type { AuditEntry, Order, Payment, Product, Staff } from "./domain/types";
+import type { AuditEntry, Order, Payment, Product, ServiceHealth, Staff } from "./domain/types";
 import { internalApi } from "./services/internalApi";
 import { StaffLoginPage } from "./pages/StaffLoginPage";
 import { ConsoleShell } from "./components/layout/ConsoleShell";
 import { OverviewPage } from "./features/overview/OverviewPage";
+import { MonitorPage } from "./features/monitor/MonitorPage";
 import { ModerationPage } from "./features/moderation/ModerationPage";
 import { OrdersOpsPage } from "./features/orders/OrdersOpsPage";
-import { StaffDirectoryPage } from "./features/staff/StaffDirectoryPage";
+import { GovernancePage } from "./features/governance/GovernancePage";
 import { AuditLogPage } from "./features/audit/AuditLogPage";
 
 const STAFF_SESSION_KEY = "nusamart_internal_session_v1";
@@ -22,6 +23,7 @@ export function App() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [staffList, setStaffList] = useState<Staff[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
+  const [health, setHealth] = useState<ServiceHealth[]>([]);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -36,12 +38,14 @@ export function App() {
     setLoading(true);
     setError("");
     try {
-      const [prods, ords] = await Promise.all([
+      const [prods, ords, sysHealth] = await Promise.all([
         internalApi.listProducts(jwt),
         internalApi.listOrders(jwt),
+        internalApi.systemHealth(jwt),
       ]);
       setProducts(prods);
       setOrders(ords);
+      setHealth(sysHealth);
 
       if (role === "SUPER_ADMIN" || role === "FINANCE_OPS" || role === "CS_AGENT") {
         setPayments(await internalApi.listPayments(jwt));
@@ -144,6 +148,18 @@ export function App() {
                   }
                 />
                 <Route
+                  path="/monitor"
+                  element={
+                    <MonitorPage
+                      health={health}
+                      orders={orders}
+                      payments={payments}
+                      loading={loading}
+                      onRefresh={() => void loadData(token, staff!.role)}
+                    />
+                  }
+                />
+                <Route
                   path="/moderation"
                   element={
                     <ModerationPage
@@ -154,7 +170,7 @@ export function App() {
                         try {
                           await internalApi.moderateProduct(token, productId, status, reason);
                           await loadData(token, staff!.role);
-                          showNotice("ok", `Produk ${productId} berhasil diubah ke ${status}. Tercatat di audit log.`);
+                          showNotice("ok", `Produk ${productId} diubah ke ${status}. Tercatat di audit log.`);
                         } catch (err) {
                           showNotice("err", (err as Error).message);
                         }
@@ -164,13 +180,53 @@ export function App() {
                 />
                 <Route
                   path="/orders"
-                  element={<OrdersOpsPage orders={orders} payments={payments} loading={loading} />}
+                  element={
+                    <OrdersOpsPage
+                      role={staff!.role}
+                      orders={orders}
+                      payments={payments}
+                      loading={loading}
+                      onOverrideStatus={async (orderId, nextStatus) => {
+                        try {
+                          await internalApi.overrideOrderStatus(token, orderId, nextStatus);
+                          await loadData(token, staff!.role);
+                          showNotice("ok", `Pesanan ${orderId} diubah ke ${nextStatus} dan dicatat di audit log.`);
+                        } catch (err) {
+                          showNotice("err", (err as Error).message);
+                        }
+                      }}
+                    />
+                  }
                 />
                 {staff!.role === "SUPER_ADMIN" && (
                   <>
                     <Route
-                      path="/staff"
-                      element={<StaffDirectoryPage staffList={staffList} loading={loading} />}
+                      path="/governance"
+                      element={
+                        <GovernancePage
+                          currentStaffId={staff!.id}
+                          staffList={staffList}
+                          loading={loading}
+                          onCreateStaff={async (payload) => {
+                            try {
+                              const created = await internalApi.createStaff(token, payload);
+                              await loadData(token, staff!.role);
+                              showNotice("ok", `Staf ${created.name} (${created.role}) berhasil ditambahkan.`);
+                            } catch (err) {
+                              showNotice("err", (err as Error).message);
+                            }
+                          }}
+                          onToggleActive={async (staffId, active) => {
+                            try {
+                              await internalApi.setStaffActive(token, staffId, active);
+                              await loadData(token, staff!.role);
+                              showNotice("ok", `Status akses staf ${staffId} diubah menjadi ${active ? "ACTIVE" : "REVOKED"}.`);
+                            } catch (err) {
+                              showNotice("err", (err as Error).message);
+                            }
+                          }}
+                        />
+                      }
                     />
                     <Route path="/audit" element={<AuditLogPage logs={auditLogs} loading={loading} />} />
                   </>
