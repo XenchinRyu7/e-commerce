@@ -7,17 +7,24 @@ import (
 	"encoding/json"
 )
 
+const InternalAudience = "internal"
+
 // Claims for internal staff tokens. Audience is always "internal" so public customer tokens are never accepted.
 type Claims struct {
-	Subject  string `json:"sub"`
-	Email    string `json:"email"`
-	Role     string `json:"role"`
-	Audience string `json:"aud"`
-	Expiry   int64  `json:"exp"`
+	Subject           string   `json:"sub"`
+	Email             string   `json:"email"`
+	Role              string   `json:"role"`
+	Permissions       []string `json:"permissions,omitempty"`
+	AllowedDashboards []string `json:"allowed_dashboards,omitempty"`
+	Audience          string   `json:"aud"`
+	Expiry            int64    `json:"exp"`
 }
 
 // Sign issues an HS256 token. Verification lives in internal-admin-gateway.
 func Sign(c Claims, secret string) (string, error) {
+	if c.Audience == "" {
+		c.Audience = InternalAudience
+	}
 	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"HS256","typ":"JWT"}`))
 	body, err := json.Marshal(c)
 	if err != nil {

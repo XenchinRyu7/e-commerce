@@ -42,7 +42,7 @@ export function App() {
     window.setTimeout(() => setToast(null), 4000);
   };
 
-  const refreshAll = async (jwt: string, role?: User["role"]) => {
+  const refreshAll = async (jwt: string, currentUser?: User | null) => {
     setLoading(true);
     setLoadError("");
     try {
@@ -52,7 +52,7 @@ export function App() {
         api.getCart(jwt),
         api.listOrders(jwt),
         api.listPayments(jwt),
-        api.listShipments(),
+        api.listShipments(jwt),
       ]);
       setProducts(prods);
       setRates(shippingRates);
@@ -61,8 +61,15 @@ export function App() {
       setPayments(p);
       setShipments(s);
 
-      if ((role ?? user?.role) === "MITRA") {
-        const [mp, mo] = await Promise.all([api.listMitraProducts(jwt), api.listMitraOrders(jwt)]);
+      const targetUser = currentUser ?? user;
+      const perms = targetUser?.permissions ?? [];
+      if (targetUser?.role === "SELLER") {
+        const canReadCatalog = perms.length === 0 || perms.includes("shop:catalog:read");
+        const canReadOrders = perms.length === 0 || perms.includes("shop:orders:read");
+        const [mp, mo] = await Promise.all([
+          canReadCatalog ? api.listSellerProducts(jwt) : Promise.resolve([]),
+          canReadOrders ? api.listSellerOrders(jwt) : Promise.resolve([]),
+        ]);
         setMitraProducts(mp);
         setMitraOrders(mo);
       } else {
@@ -83,7 +90,7 @@ export function App() {
       const saved = JSON.parse(raw) as { user: User; token: string };
       setUser(saved.user);
       setToken(saved.token);
-      void refreshAll(saved.token, saved.user.role);
+      void refreshAll(saved.token, saved.user);
     } catch {
       localStorage.removeItem(SESSION_KEY);
     }
@@ -93,7 +100,7 @@ export function App() {
     setUser(u);
     setToken(jwt);
     localStorage.setItem(SESSION_KEY, JSON.stringify({ user: u, token: jwt }));
-    void refreshAll(jwt, u.role);
+    void refreshAll(jwt, u);
   };
 
   const handleLogout = () => {
@@ -209,17 +216,18 @@ export function App() {
                   <Route
                     path="/mitra"
                     element={
-                      user!.role === "MITRA" ? (
+                      user!.role === "SELLER" ? (
                         <MitraView
                           shopName={user!.shop_name}
                           shopCity={user!.shop_city}
+                          shopRole={user!.active_shop_role}
                           mitraProducts={mitraProducts}
                           mitraOrders={mitraOrders}
                           shipments={shipments}
                           onCreateProduct={async (payload) => {
                             try {
                               await api.createProduct(token, payload);
-                              await refreshAll(token, "MITRA");
+                              await refreshAll(token, user);
                               notify("ok", "Produk berhasil dipublikasikan ke katalog.");
                             } catch (err) {
                               notify("err", (err as Error).message);
@@ -227,8 +235,8 @@ export function App() {
                           }}
                           onUpdateProduct={async (id, payload) => {
                             try {
-                              await api.updateMitraProduct(token, id, payload);
-                              await refreshAll(token, "MITRA");
+                              await api.updateSellerProduct(token, id, payload);
+                              await refreshAll(token, user);
                               notify("ok", `SKU ${id} berhasil diperbarui.`);
                             } catch (err) {
                               notify("err", (err as Error).message);
@@ -236,8 +244,8 @@ export function App() {
                           }}
                           onDeleteProduct={async (id) => {
                             try {
-                              await api.deleteMitraProduct(token, id);
-                              await refreshAll(token, "MITRA");
+                              await api.deleteSellerProduct(token, id);
+                              await refreshAll(token, user);
                               notify("ok", `SKU ${id} dihapus dari katalog.`);
                             } catch (err) {
                               notify("err", (err as Error).message);
@@ -245,8 +253,8 @@ export function App() {
                           }}
                           onDispatchOrder={async (orderId) => {
                             try {
-                              const ship = await api.requestPickup(token, orderId, selectedCourier);
-                              await refreshAll(token, "MITRA");
+                              const ship = await api.requestSellerPickup(token, orderId, selectedCourier);
+                              await refreshAll(token, user);
                               notify("ok", `Resi ${ship.awb_number} diterbitkan (${ship.courier}).`);
                             } catch (err) {
                               notify("err", (err as Error).message);
@@ -254,8 +262,8 @@ export function App() {
                           }}
                           onMarkDelivered={async (orderId) => {
                             try {
-                              await api.updateOrderStatus(token, orderId, "DELIVERED");
-                              await refreshAll(token, "MITRA");
+                              await api.updateSellerOrderStatus(token, orderId, "DELIVERED");
+                              await refreshAll(token, user);
                               notify("ok", `Pesanan ${orderId} ditandai tiba.`);
                             } catch (err) {
                               notify("err", (err as Error).message);
@@ -266,12 +274,12 @@ export function App() {
                         <OpenShopView
                           onUpgrade={async (shopName, shopCity) => {
                             try {
-                              const res = await api.upgradeToMitra(token, {
+                              const res = await api.openShop(token, {
                                 shop_name: shopName,
                                 shop_city: shopCity,
                               });
                               persistSession(res.user, res.access_token);
-                              notify("ok", `Toko "${shopName}" aktif. Akun Anda kini berstatus Mitra.`);
+                              notify("ok", `Toko "${shopName}" aktif. Akun Anda kini berstatus SELLER_OWNER.`);
                             } catch (err) {
                               notify("err", (err as Error).message);
                             }

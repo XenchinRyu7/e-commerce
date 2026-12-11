@@ -22,6 +22,7 @@ var (
 	ErrOrderNotFound     = errors.New("order not found")
 	ErrInvalidTransition = errors.New("invalid order status transition")
 	ErrCatalogReserve    = errors.New("failed to reserve product stock")
+	ErrOrderForbidden    = errors.New("order does not belong to this shop")
 )
 
 type Order struct {

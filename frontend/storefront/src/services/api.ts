@@ -7,6 +7,9 @@ import type {
   Product,
   Shipment,
   ShippingRate,
+  ShopMember,
+  ShopRole,
+  ShopTier,
   User,
 } from "../domain/types";
 
@@ -32,23 +35,50 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
 // Public DMZ API client. Targets only public-api-gateway (/api/v1/*).
 export const api = {
   register: (payload: { name: string; email: string; password: string }) =>
-    request<{ user: User; access_token: string }>("/api/v1/auth/register", {
+    request<{ user: User; access_token: string; expires_at: number }>("/api/v1/auth/register", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
 
   login: (email: string, password: string) =>
-    request<{ user: User; access_token: string }>("/api/v1/auth/login", {
+    request<{ user: User; access_token: string; expires_at: number }>("/api/v1/auth/login", {
       method: "POST",
       body: JSON.stringify({ email, password }),
     }),
 
-  upgradeToMitra: (token: string, payload: { shop_name: string; shop_city: string }) =>
-    request<{ user: User; access_token: string }>(
-      "/api/v1/auth/upgrade-mitra",
+  openShop: (token: string, payload: { shop_name: string; shop_city: string; tier?: ShopTier }) =>
+    request<{ user: User; access_token: string; expires_at: number }>(
+      "/api/v1/auth/open-shop",
       { method: "POST", body: JSON.stringify(payload) },
       token
     ),
+
+  switchShop: (token: string, shopId: string) =>
+    request<{ user: User; access_token: string; expires_at: number }>(
+      "/api/v1/auth/switch-shop",
+      { method: "POST", body: JSON.stringify({ shop_id: shopId }) },
+      token
+    ),
+
+  listShopMembers: (token: string, shopId: string) =>
+    request<ShopMember[]>(`/api/v1/shops/${shopId}/members`, {}, token),
+
+  addShopMember: (token: string, shopId: string, payload: { email: string; role: ShopRole }) =>
+    request<ShopMember>(
+      `/api/v1/shops/${shopId}/members`,
+      { method: "POST", body: JSON.stringify(payload) },
+      token
+    ),
+
+  updateShopMember: (token: string, shopId: string, memberId: string, payload: { role?: ShopRole; active?: boolean }) =>
+    request<ShopMember>(
+      `/api/v1/shops/${shopId}/members/${memberId}`,
+      { method: "PATCH", body: JSON.stringify(payload) },
+      token
+    ),
+
+  removeShopMember: (token: string, shopId: string, memberId: string) =>
+    request<{ removed: string }>(`/api/v1/shops/${shopId}/members/${memberId}`, { method: "DELETE" }, token),
 
   listProducts: () => request<Product[]>("/api/v1/products"),
 
@@ -56,21 +86,24 @@ export const api = {
     token: string,
     payload: { name: string; category: string; description: string; price_idr: number; stock: number }
   ) =>
-    request<Product>("/api/v1/products", { method: "POST", body: JSON.stringify(payload) }, token),
+    request<Product>("/api/v1/seller/products", { method: "POST", body: JSON.stringify(payload) }, token),
 
-  listMitraProducts: (token: string) => request<Product[]>("/api/v1/mitra/products", {}, token),
+  listSellerProducts: (token: string) => request<Product[]>("/api/v1/seller/products", {}, token),
 
-  updateMitraProduct: (
+  updateSellerProduct: (
     token: string,
     productId: string,
     payload: { name?: string; category?: string; description?: string; price_idr?: number; stock?: number }
   ) =>
-    request<Product>(`/api/v1/mitra/products/${productId}`, { method: "PATCH", body: JSON.stringify(payload) }, token),
+    request<Product>(`/api/v1/seller/products/${productId}`, { method: "PATCH", body: JSON.stringify(payload) }, token),
 
-  deleteMitraProduct: (token: string, productId: string) =>
-    request<{ deleted: string }>(`/api/v1/mitra/products/${productId}`, { method: "DELETE" }, token),
+  deleteSellerProduct: (token: string, productId: string) =>
+    request<{ deleted: string }>(`/api/v1/seller/products/${productId}`, { method: "DELETE" }, token),
 
-  listMitraOrders: (token: string) => request<Order[]>("/api/v1/mitra/orders", {}, token),
+  listSellerOrders: (token: string) => request<Order[]>("/api/v1/seller/orders", {}, token),
+
+  updateSellerOrderStatus: (token: string, orderId: string, status: Order["status"]) =>
+    request<Order>(`/api/v1/seller/orders/${orderId}/status`, { method: "PATCH", body: JSON.stringify({ status }) }, token),
 
   updateOrderStatus: (token: string, orderId: string, status: Order["status"]) =>
     request<Order>(`/api/v1/orders/${orderId}/status`, { method: "PATCH", body: JSON.stringify({ status }) }, token),
@@ -100,11 +133,18 @@ export const api = {
 
   listShippingRates: () => request<ShippingRate[]>("/api/v1/shipping/rates"),
 
-  listShipments: () => request<Shipment[]>("/api/v1/shipping/shipments"),
+  listShipments: (token: string) => request<Shipment[]>("/api/v1/shipping/shipments", {}, token),
 
   requestPickup: (token: string, orderId: string, courierCode: string) =>
     request<Shipment>(
       "/api/v1/shipping/shipments",
+      { method: "POST", body: JSON.stringify({ order_id: orderId, courier_code: courierCode }) },
+      token
+    ),
+
+  requestSellerPickup: (token: string, orderId: string, courierCode: string) =>
+    request<Shipment>(
+      "/api/v1/seller/shipping/shipments",
       { method: "POST", body: JSON.stringify({ order_id: orderId, courier_code: courierCode }) },
       token
     ),

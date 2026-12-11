@@ -10,18 +10,22 @@ import (
 	"time"
 )
 
+const InternalAudience = "internal"
+
 type Claims struct {
-	Subject  string `json:"sub"`
-	Email    string `json:"email"`
-	Role     string `json:"role"`
-	Audience string `json:"aud"`
-	Expiry   int64  `json:"exp"`
+	Subject           string   `json:"sub"`
+	Email             string   `json:"email"`
+	Role              string   `json:"role"`
+	Permissions       []string `json:"permissions,omitempty"`
+	AllowedDashboards []string `json:"allowed_dashboards,omitempty"`
+	Audience          string   `json:"aud"`
+	Expiry            int64    `json:"exp"`
 }
 
 // StaffAuth verifies an internal staff token (signed by internal-iam-service with INTERNAL_JWT_SECRET)
-// and enforces the allowed roles for the route. Public customer tokens use a different secret and
-// carry no "internal" audience, so they are always rejected here.
-func StaffAuth(secret string, allowed []string, next http.Handler) http.Handler {
+// and enforces allowed roles plus an optional granular permission scope for the route.
+// Public user tokens use a different secret and carry aud="public", so they are always rejected here.
+func StaffAuth(secret string, allowed []string, requiredPerm string, next http.Handler) http.Handler {
 	allow := make(map[string]bool, len(allowed))
 	for _, r := range allowed {
 		allow[r] = true
@@ -30,10 +34,14 @@ func StaffAuth(secret string, allowed []string, next http.Handler) http.Handler 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Header.Del("X-Admin-ID")
 		r.Header.Del("X-Admin-Role")
+		r.Header.Del("X-Admin-Permissions")
 		r.Header.Del("X-User-ID")
 		r.Header.Del("X-User-Role")
+		r.Header.Del("X-Shop-ID")
+		r.Header.Del("X-Shop-Role")
+		r.Header.Del("X-User-Permissions")
 
-		raw := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		raw := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
 		if raw == "" {
 			WriteError(w, http.StatusUnauthorized, "UNAUTHORIZED", "missing staff token")
 			return
@@ -47,11 +55,27 @@ func StaffAuth(secret string, allowed []string, next http.Handler) http.Handler 
 			WriteError(w, http.StatusForbidden, "FORBIDDEN", "role "+c.Role+" is not allowed for this action")
 			return
 		}
+		if requiredPerm != "" && !hasPermission(c.Permissions, requiredPerm) {
+			WriteError(w, http.StatusForbidden, "FORBIDDEN", "missing required permission: "+requiredPerm)
+			return
+		}
 
 		r.Header.Set("X-Admin-ID", c.Subject)
 		r.Header.Set("X-Admin-Role", c.Role)
+		if len(c.Permissions) > 0 {
+			r.Header.Set("X-Admin-Permissions", strings.Join(c.Permissions, ","))
+		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func hasPermission(perms []string, target string) bool {
+	for _, p := range perms {
+		if p == target {
+			return true
+		}
+	}
+	return false
 }
 
 func verify(token, secret string) (*Claims, bool) {
@@ -73,7 +97,7 @@ func verify(token, secret string) (*Claims, bool) {
 	if err := json.Unmarshal(body, &c); err != nil {
 		return nil, false
 	}
-	if c.Audience != "internal" || time.Now().Unix() > c.Expiry {
+	if c.Audience != InternalAudience || (c.Expiry > 0 && time.Now().Unix() > c.Expiry) {
 		return nil, false
 	}
 	return &c, true

@@ -23,9 +23,11 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /health", h.health)
 	mux.HandleFunc("POST /internal/v1/auth/login", h.login)
 	mux.HandleFunc("GET /internal/v1/auth/me", h.me)
+	mux.HandleFunc("GET /internal/v1/rbac/matrix", h.rbacMatrix)
 	mux.HandleFunc("GET /internal/v1/staff", h.listStaff)
 	mux.HandleFunc("POST /internal/v1/staff", h.createStaff)
 	mux.HandleFunc("PATCH /internal/v1/staff/{id}/status", h.setStaffStatus)
+	mux.HandleFunc("PATCH /internal/v1/staff/{id}/role", h.setStaffRole)
 	mux.HandleFunc("POST /internal/v1/audit-logs", h.recordAudit)
 	mux.HandleFunc("GET /internal/v1/audit-logs", h.listAudit)
 }
@@ -61,6 +63,10 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, s)
+}
+
+func (h *Handler) rbacMatrix(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, h.auth.RBACMatrix())
 }
 
 func (h *Handler) listStaff(w http.ResponseWriter, r *http.Request) {
@@ -110,6 +116,27 @@ func (h *Handler) setStaffStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, st)
+}
+
+func (h *Handler) setStaffRole(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Role domain.StaffRole `json:"role"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Role == "" {
+		writeErr(w, http.StatusBadRequest, "INVALID_PAYLOAD", "role is required")
+		return
+	}
+	st, err := h.auth.SetStaffRole(r.Context(), r.PathValue("id"), req.Role)
+	switch {
+	case errors.Is(err, domain.ErrInvalidStaffRole):
+		writeErr(w, http.StatusBadRequest, "INVALID_ROLE", err.Error())
+	case errors.Is(err, domain.ErrStaffNotFound):
+		writeErr(w, http.StatusNotFound, "NOT_FOUND", err.Error())
+	case err != nil:
+		writeErr(w, http.StatusInternalServerError, "INTERNAL_ERROR", err.Error())
+	default:
+		writeJSON(w, http.StatusOK, st)
+	}
 }
 
 func (h *Handler) recordAudit(w http.ResponseWriter, r *http.Request) {

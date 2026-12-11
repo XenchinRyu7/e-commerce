@@ -16,7 +16,7 @@ type MemoryStaffRepository struct {
 	byEmail map[string]*domain.Staff
 }
 
-// Seed password for every staff account: NusaOps#2026 (meets the same strength policy as customers).
+// Seed password for every staff account: NusaOps#2026 (meets the same strength policy as external users).
 const seedPassword = "NusaOps#2026"
 
 func NewMemoryStaffRepository() *MemoryStaffRepository {
@@ -30,9 +30,12 @@ func NewMemoryStaffRepository() *MemoryStaffRepository {
 		role                  domain.StaffRole
 	}{
 		{"stf_001", "Super Admin", "superadmin@ops.nusamart.id", "s1a7", domain.RoleSuperAdmin},
-		{"stf_002", "Trust & Safety", "trust@ops.nusamart.id", "t9c2", domain.RoleTrustSafety},
-		{"stf_003", "Customer Support", "cs@ops.nusamart.id", "c4e8", domain.RoleCSAgent},
-		{"stf_004", "Finance Ops", "finance@ops.nusamart.id", "f3b5", domain.RoleFinanceOps},
+		{"stf_002", "Customer Support / Resolution", "cs@ops.nusamart.id", "c4e8", domain.RoleCSAgent},
+		{"stf_003", "Trust & Safety Moderator", "trust@ops.nusamart.id", "t9c2", domain.RoleTrustSafety},
+		{"stf_004", "Fraud & Risk Analyst", "fraud@ops.nusamart.id", "r6d1", domain.RoleFraudRisk},
+		{"stf_005", "Finance & Settlement Ops", "finance@ops.nusamart.id", "f3b5", domain.RoleFinanceOps},
+		{"stf_006", "Category & Merchandising", "merch@ops.nusamart.id", "m8k3", domain.RoleCategoryMerch},
+		{"stf_007", "Logistics & Courier Ops", "logistics@ops.nusamart.id", "l2p9", domain.RoleLogisticsOps},
 	}
 	for _, s := range seeds {
 		st := &domain.Staff{
@@ -105,6 +108,18 @@ func (r *MemoryStaffRepository) SetActive(_ context.Context, id string, active b
 		return nil, domain.ErrStaffNotFound
 	}
 	s.Active = active
+	cp := *s
+	return &cp, nil
+}
+
+func (r *MemoryStaffRepository) SetRole(_ context.Context, id string, role domain.StaffRole) (*domain.Staff, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	s, ok := r.byID[id]
+	if !ok {
+		return nil, domain.ErrStaffNotFound
+	}
+	s.Role = role
 	cp := *s
 	return &cp, nil
 }

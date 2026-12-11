@@ -43,4 +43,5 @@ type ProductRepository interface {
 	Delete(ctx context.Context, id, merchantID string) error
 	ReserveStock(ctx context.Context, id string, qty int) (*Product, error)
 	UpdateStatus(ctx context.Context, id string, status ProductStatus) (*Product, error)
+	UpdateCategory(ctx context.Context, id, category string) (*Product, error)
 }

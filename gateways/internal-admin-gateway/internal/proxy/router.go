@@ -24,23 +24,36 @@ type Upstreams struct {
 }
 
 const (
-	superAdmin  = "SUPER_ADMIN"
-	trustSafety = "TRUST_SAFETY"
-	csAgent     = "CS_AGENT"
-	financeOps  = "FINANCE_OPS"
+	superAdmin    = "SUPER_ADMIN"
+	csAgent       = "CS_AGENT"
+	trustSafety   = "TRUST_SAFETY"
+	fraudRisk     = "FRAUD_RISK"
+	financeOps    = "FINANCE_OPS"
+	categoryMerch = "CATEGORY_MERCH"
+	logisticsOps  = "LOGISTICS_OPS"
 )
 
-var anyStaff = []string{superAdmin, trustSafety, csAgent, financeOps}
+var anyStaff = []string{
+	superAdmin,
+	csAgent,
+	trustSafety,
+	fraudRisk,
+	financeOps,
+	categoryMerch,
+	logisticsOps,
+}
 
 func NewRouter(secret string, up Upstreams) http.Handler {
 	iam := mustProxy(up.IAM)
+	authSvc := mustProxy(up.Auth)
 	catalog := mustProxy(up.Catalog)
 	order := mustProxy(up.Order)
 	payment := mustProxy(up.Payment)
+	shipping := mustProxy(up.Shipping)
 	rec := audit.NewRecorder(up.IAM)
 
-	guard := func(roles []string, h http.Handler) http.Handler {
-		return middleware.StaffAuth(secret, roles, rec.Wrap(h))
+	guard := func(roles []string, perm string, h http.Handler) http.Handler {
+		return middleware.StaffAuth(secret, roles, perm, rec.Wrap(h))
 	}
 
 	healthTargets := []monitor.ServiceTarget{
@@ -60,25 +73,40 @@ func NewRouter(secret string, up Upstreams) http.Handler {
 		_, _ = w.Write([]byte(`{"success":true,"data":{"service":"internal-admin-gateway","status":"ok"}}`))
 	})
 
-	// Staff identity & governance
+	// Staff identity & RBAC Governance (Super Admin / SSO for all internal dashboards)
 	mux.Handle("POST /internal/v1/auth/login", iam)
-	mux.Handle("GET /internal/v1/auth/me", guard(anyStaff, iam))
-	mux.Handle("GET /internal/v1/staff", guard([]string{superAdmin}, iam))
-	mux.Handle("POST /internal/v1/staff", guard([]string{superAdmin}, iam))
-	mux.Handle("PATCH /internal/v1/staff/{id}/status", guard([]string{superAdmin}, iam))
-	mux.Handle("GET /internal/v1/audit-logs", guard([]string{superAdmin}, iam))
+	mux.Handle("GET /internal/v1/auth/me", guard(anyStaff, "", iam))
+	mux.Handle("GET /internal/v1/rbac/matrix", guard(anyStaff, "", iam))
+	mux.Handle("GET /internal/v1/staff", guard([]string{superAdmin}, "staff:manage", iam))
+	mux.Handle("POST /internal/v1/staff", guard([]string{superAdmin}, "staff:manage", iam))
+	mux.Handle("PATCH /internal/v1/staff/{id}/status", guard([]string{superAdmin}, "staff:manage", iam))
+	mux.Handle("PATCH /internal/v1/staff/{id}/role", guard([]string{superAdmin}, "staff:manage", iam))
+	mux.Handle("GET /internal/v1/audit-logs", guard([]string{superAdmin}, "audit:read", iam))
 
-	// System health & latency monitor
-	mux.Handle("GET /internal/v1/system/health", guard(anyStaff, monitor.HealthHandler(healthTargets)))
+	// System health & latency monitor (all 7 internal roles)
+	mux.Handle("GET /internal/v1/system/health", guard(anyStaff, "system:health:read", monitor.HealthHandler(healthTargets)))
 
-	// Trust & Safety
-	mux.Handle("GET /internal/v1/products", guard(anyStaff, catalog))
-	mux.Handle("PATCH /internal/v1/products/{id}/moderate", guard([]string{superAdmin, trustSafety}, catalog))
+	// Fraud & Risk / Trust & Safety: External Users & Shops Governance
+	mux.Handle("GET /internal/v1/users", guard([]string{superAdmin, fraudRisk, csAgent, trustSafety}, "users:read", authSvc))
+	mux.Handle("PATCH /internal/v1/users/{id}/status", guard([]string{superAdmin, fraudRisk}, "users:freeze", authSvc))
+	mux.Handle("GET /internal/v1/shops", guard([]string{superAdmin, trustSafety, fraudRisk, categoryMerch}, "shops:read", authSvc))
+	mux.Handle("PATCH /internal/v1/shops/{id}/status", guard([]string{superAdmin, trustSafety, fraudRisk}, "shops:moderate", authSvc))
 
-	// Operations, CS Resolution & Finance
-	mux.Handle("GET /internal/v1/orders", guard(anyStaff, order))
-	mux.Handle("PATCH /internal/v1/orders/{id}/status", guard([]string{superAdmin, csAgent}, order))
-	mux.Handle("GET /internal/v1/payments", guard([]string{superAdmin, financeOps, csAgent}, payment))
+	// Trust & Safety (Moderation) + Category / Campaign & Merchandising
+	mux.Handle("GET /internal/v1/products", guard([]string{superAdmin, trustSafety, categoryMerch, csAgent}, "catalog:read", catalog))
+	mux.Handle("PATCH /internal/v1/products/{id}/moderate", guard([]string{superAdmin, trustSafety}, "catalog:moderate", catalog))
+	mux.Handle("PATCH /internal/v1/products/{id}/category", guard([]string{superAdmin, categoryMerch}, "catalog:merchandising", catalog))
+
+	// Customer Support / Resolution, Fraud, Finance & Logistics Orders
+	mux.Handle("GET /internal/v1/orders", guard([]string{superAdmin, csAgent, fraudRisk, financeOps, logisticsOps}, "orders:read", order))
+	mux.Handle("PATCH /internal/v1/orders/{id}/status", guard([]string{superAdmin, csAgent}, "orders:intervene", order))
+
+	// Finance & Settlement Ops + Fraud + CS
+	mux.Handle("GET /internal/v1/payments", guard([]string{superAdmin, financeOps, csAgent, fraudRisk}, "payments:read", payment))
+
+	// Logistics & Courier Ops + CS
+	mux.Handle("GET /internal/v1/shipments", guard([]string{superAdmin, logisticsOps, csAgent}, "logistics:read", shipping))
+	mux.Handle("GET /internal/v1/shipping/rates", guard([]string{superAdmin, logisticsOps, csAgent}, "logistics:read", shipping))
 
 	return logger(mux)
 }

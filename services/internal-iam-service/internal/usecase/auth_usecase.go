@@ -41,13 +41,16 @@ func (uc *AuthUsecase) Login(ctx context.Context, email, password string) (*Logi
 		return nil, domain.ErrStaffInactive
 	}
 
+	s = hydratePolicy(s)
 	exp := time.Now().Add(uc.tokenTTL).Unix()
 	tok, err := token.Sign(token.Claims{
-		Subject:  s.ID,
-		Email:    s.Email,
-		Role:     string(s.Role),
-		Audience: "internal",
-		Expiry:   exp,
+		Subject:           s.ID,
+		Email:             s.Email,
+		Role:              string(s.Role),
+		Permissions:       s.Permissions,
+		AllowedDashboards: s.AllowedDashboards,
+		Audience:          token.InternalAudience,
+		Expiry:            exp,
 	}, uc.secret)
 	if err != nil {
 		return nil, err
@@ -56,17 +59,26 @@ func (uc *AuthUsecase) Login(ctx context.Context, email, password string) (*Logi
 }
 
 func (uc *AuthUsecase) Me(ctx context.Context, staffID string) (*domain.Staff, error) {
-	return uc.staff.FindByID(ctx, staffID)
+	s, err := uc.staff.FindByID(ctx, staffID)
+	if err != nil {
+		return nil, err
+	}
+	return hydratePolicy(s), nil
 }
 
 func (uc *AuthUsecase) ListStaff(ctx context.Context) ([]*domain.Staff, error) {
-	return uc.staff.List(ctx)
+	items, err := uc.staff.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range items {
+		items[i] = hydratePolicy(items[i])
+	}
+	return items, nil
 }
 
 func (uc *AuthUsecase) CreateStaff(ctx context.Context, name, email, password string, role domain.StaffRole) (*domain.Staff, error) {
-	switch role {
-	case domain.RoleSuperAdmin, domain.RoleTrustSafety, domain.RoleCSAgent, domain.RoleFinanceOps:
-	default:
+	if !domain.IsValidStaffRole(role) {
 		return nil, domain.ErrInvalidStaffRole
 	}
 	b := make([]byte, 4)
@@ -85,11 +97,39 @@ func (uc *AuthUsecase) CreateStaff(ctx context.Context, name, email, password st
 	if err := uc.staff.Create(ctx, st); err != nil {
 		return nil, err
 	}
-	return st, nil
+	return hydratePolicy(st), nil
 }
 
 func (uc *AuthUsecase) SetStaffActive(ctx context.Context, id string, active bool) (*domain.Staff, error) {
-	return uc.staff.SetActive(ctx, id, active)
+	st, err := uc.staff.SetActive(ctx, id, active)
+	if err != nil {
+		return nil, err
+	}
+	return hydratePolicy(st), nil
+}
+
+func (uc *AuthUsecase) SetStaffRole(ctx context.Context, id string, role domain.StaffRole) (*domain.Staff, error) {
+	if !domain.IsValidStaffRole(role) {
+		return nil, domain.ErrInvalidStaffRole
+	}
+	st, err := uc.staff.SetRole(ctx, id, role)
+	if err != nil {
+		return nil, err
+	}
+	return hydratePolicy(st), nil
+}
+
+func (uc *AuthUsecase) RBACMatrix() []domain.RolePolicy {
+	return domain.AllRolePolicies()
+}
+
+func hydratePolicy(s *domain.Staff) *domain.Staff {
+	cp := *s
+	if policy, ok := domain.PolicyForRole(cp.Role); ok {
+		cp.Permissions = policy.Permissions
+		cp.AllowedDashboards = policy.AllowedDashboards
+	}
+	return &cp
 }
 
 // HashPassword uses a per-account salt. Swap with argon2id once an approved library is available internally.

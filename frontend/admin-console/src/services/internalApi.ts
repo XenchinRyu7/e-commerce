@@ -1,4 +1,17 @@
-import type { ApiEnvelope, AuditEntry, Order, Payment, Product, ServiceHealth, Staff, StaffRole } from "../domain/types";
+import type {
+  ApiEnvelope,
+  AuditEntry,
+  ExternalUser,
+  Order,
+  Payment,
+  Product,
+  RolePolicy,
+  ServiceHealth,
+  Shipment,
+  Shop,
+  Staff,
+  StaffRole,
+} from "../domain/types";
 
 const BASE = import.meta.env.VITE_INTERNAL_API_BASE_URL ?? "";
 
@@ -29,6 +42,18 @@ export const internalApi = {
 
   me: (token: string) => req<Staff>("/internal/v1/auth/me", {}, token),
 
+  rbacMatrix: (token: string) => req<RolePolicy[]>("/internal/v1/rbac/matrix", {}, token),
+
+  listUsers: (token: string) => req<ExternalUser[]>("/internal/v1/users", {}, token),
+
+  setUserStatus: (token: string, userId: string, status: "ACTIVE" | "FROZEN") =>
+    req<ExternalUser>(`/internal/v1/users/${userId}/status`, { method: "PATCH", body: JSON.stringify({ status }) }, token),
+
+  listShops: (token: string) => req<Shop[]>("/internal/v1/shops", {}, token),
+
+  setShopActive: (token: string, shopId: string, active: boolean) =>
+    req<Shop>(`/internal/v1/shops/${shopId}/status`, { method: "PATCH", body: JSON.stringify({ active }) }, token),
+
   listProducts: (token: string) => req<Product[]>("/internal/v1/products", {}, token),
 
   moderateProduct: (token: string, productId: string, status: "ACTIVE" | "BLOCKED", reason: string) =>
@@ -38,12 +63,17 @@ export const internalApi = {
       token
     ),
 
+  updateProductCategory: (token: string, productId: string, category: string) =>
+    req<Product>(`/internal/v1/products/${productId}/category`, { method: "PATCH", body: JSON.stringify({ category }) }, token),
+
   listOrders: (token: string) => req<Order[]>("/internal/v1/orders", {}, token),
 
   overrideOrderStatus: (token: string, orderId: string, status: string) =>
     req<Order>(`/internal/v1/orders/${orderId}/status`, { method: "PATCH", body: JSON.stringify({ status }) }, token),
 
   listPayments: (token: string) => req<Payment[]>("/internal/v1/payments", {}, token),
+
+  listShipments: (token: string) => req<Shipment[]>("/internal/v1/shipments", {}, token),
 
   listStaff: (token: string) => req<Staff[]>("/internal/v1/staff", {}, token),
 
@@ -52,6 +82,9 @@ export const internalApi = {
 
   setStaffActive: (token: string, staffId: string, active: boolean) =>
     req<Staff>(`/internal/v1/staff/${staffId}/status`, { method: "PATCH", body: JSON.stringify({ active }) }, token),
+
+  setStaffRole: (token: string, staffId: string, role: StaffRole) =>
+    req<Staff>(`/internal/v1/staff/${staffId}/role`, { method: "PATCH", body: JSON.stringify({ role }) }, token),
 
   listAuditLogs: (token: string, limit = 100) =>
     req<AuditEntry[]>(`/internal/v1/audit-logs?limit=${limit}`, {}, token),

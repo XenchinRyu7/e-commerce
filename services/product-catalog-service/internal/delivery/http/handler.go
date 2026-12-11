@@ -5,9 +5,9 @@ import (
 	"log"
 	"net/http"
 
+	"product-catalog-service/internal/domain"
 	"product-catalog-service/internal/shared/httputil"
 	"product-catalog-service/internal/shared/middleware"
-	"product-catalog-service/internal/domain"
 	"product-catalog-service/internal/usecase"
 )
 
@@ -26,14 +26,40 @@ func (h *ProductHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/products", h.Create)
 	mux.HandleFunc("POST /api/v1/products/{id}/reserve", h.ReserveStock)
 
-	// Mitra management routes
-	mux.HandleFunc("GET /api/v1/mitra/products", h.ListMitraProducts)
-	mux.HandleFunc("PATCH /api/v1/mitra/products/{id}", h.UpdateMitraProduct)
-	mux.HandleFunc("DELETE /api/v1/mitra/products/{id}", h.DeleteMitraProduct)
+	// Canonical Seller catalog routes (scoped by X-Shop-ID + shop sub-role permissions)
+	mux.HandleFunc("GET /api/v1/seller/products", h.ListSellerProducts)
+	mux.HandleFunc("POST /api/v1/seller/products", h.Create)
+	mux.HandleFunc("PATCH /api/v1/seller/products/{id}", h.UpdateSellerProduct)
+	mux.HandleFunc("DELETE /api/v1/seller/products/{id}", h.DeleteSellerProduct)
+
+	// Backward-compatible Mitra management route aliases
+	mux.HandleFunc("GET /api/v1/mitra/products", h.ListSellerProducts)
+	mux.HandleFunc("PATCH /api/v1/mitra/products/{id}", h.UpdateSellerProduct)
+	mux.HandleFunc("DELETE /api/v1/mitra/products/{id}", h.DeleteSellerProduct)
 
 	// Internal Back-Office routes (reachable only through internal-admin-gateway)
 	mux.HandleFunc("GET /internal/v1/products", h.ListAllInternal)
 	mux.HandleFunc("PATCH /internal/v1/products/{id}/moderate", h.Moderate)
+	mux.HandleFunc("PATCH /internal/v1/products/{id}/category", h.UpdateCategoryInternal)
+}
+
+func requireShopCatalogAccess(r *http.Request, write bool) (shopID string, ok bool) {
+	shopID = r.Header.Get(middleware.HeaderShopID)
+	if shopID == "" {
+		return "", false
+	}
+	if write {
+		if middleware.HasPermission(r, "shop:catalog:write") {
+			return shopID, true
+		}
+		role := r.Header.Get(middleware.HeaderShopRole)
+		return shopID, role == "SELLER_OWNER" || role == "SELLER_CATALOG_ADMIN"
+	}
+	if middleware.HasPermission(r, "shop:catalog:read") {
+		return shopID, true
+	}
+	role := r.Header.Get(middleware.HeaderShopRole)
+	return shopID, role == "SELLER_OWNER" || role == "SELLER_CATALOG_ADMIN" || role == "SELLER_WAREHOUSE_ADMIN" || role == "SELLER_CHAT_ADMIN"
 }
 
 func (h *ProductHandler) ListAllInternal(w http.ResponseWriter, r *http.Request) {
@@ -80,6 +106,12 @@ func (h *ProductHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ProductHandler) Create(w http.ResponseWriter, r *http.Request) {
+	shopID, ok := requireShopCatalogAccess(r, true)
+	if !ok {
+		httputil.WriteError(w, http.StatusForbidden, "FORBIDDEN", "SELLER_OWNER or SELLER_CATALOG_ADMIN role with active shop required")
+		return
+	}
+
 	var req struct {
 		Name        string `json:"name"`
 		Category    string `json:"category"`
@@ -96,14 +128,8 @@ func (h *ProductHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	merchantID := r.Header.Get(middleware.HeaderUserID)
-	if merchantID == "" || r.Header.Get(middleware.HeaderUserRole) != "MITRA" {
-		httputil.WriteError(w, http.StatusForbidden, "FORBIDDEN", "only MITRA accounts can publish products")
-		return
-	}
-
 	item, err := h.uc.Create(r.Context(), usecase.CreateProductInput{
-		MerchantID:  merchantID,
+		MerchantID:  shopID,
 		Name:        req.Name,
 		Category:    req.Category,
 		Description: req.Description,
@@ -117,13 +143,13 @@ func (h *ProductHandler) Create(w http.ResponseWriter, r *http.Request) {
 	httputil.WriteJSON(w, http.StatusCreated, item)
 }
 
-func (h *ProductHandler) ListMitraProducts(w http.ResponseWriter, r *http.Request) {
-	merchantID := r.Header.Get(middleware.HeaderUserID)
-	if merchantID == "" || r.Header.Get(middleware.HeaderUserRole) != "MITRA" {
-		httputil.WriteError(w, http.StatusForbidden, "FORBIDDEN", "mitra role required")
+func (h *ProductHandler) ListSellerProducts(w http.ResponseWriter, r *http.Request) {
+	shopID, ok := requireShopCatalogAccess(r, false)
+	if !ok {
+		httputil.WriteError(w, http.StatusForbidden, "FORBIDDEN", "active seller shop membership required")
 		return
 	}
-	items, err := h.uc.ListByMerchant(r.Context(), merchantID)
+	items, err := h.uc.ListByMerchant(r.Context(), shopID)
 	if err != nil {
 		httputil.WriteError(w, http.StatusInternalServerError, "INTERNAL_ERROR", err.Error())
 		return
@@ -131,10 +157,10 @@ func (h *ProductHandler) ListMitraProducts(w http.ResponseWriter, r *http.Reques
 	httputil.WriteJSON(w, http.StatusOK, items)
 }
 
-func (h *ProductHandler) UpdateMitraProduct(w http.ResponseWriter, r *http.Request) {
-	merchantID := r.Header.Get(middleware.HeaderUserID)
-	if merchantID == "" || r.Header.Get(middleware.HeaderUserRole) != "MITRA" {
-		httputil.WriteError(w, http.StatusForbidden, "FORBIDDEN", "mitra role required")
+func (h *ProductHandler) UpdateSellerProduct(w http.ResponseWriter, r *http.Request) {
+	shopID, ok := requireShopCatalogAccess(r, true)
+	if !ok {
+		httputil.WriteError(w, http.StatusForbidden, "FORBIDDEN", "SELLER_OWNER or SELLER_CATALOG_ADMIN role required")
 		return
 	}
 	var req struct {
@@ -148,7 +174,7 @@ func (h *ProductHandler) UpdateMitraProduct(w http.ResponseWriter, r *http.Reque
 		httputil.WriteError(w, http.StatusBadRequest, "INVALID_PAYLOAD", err.Error())
 		return
 	}
-	item, err := h.uc.Update(r.Context(), r.PathValue("id"), merchantID, req.PriceIDR, req.Stock, req.Name, req.Category, req.Description)
+	item, err := h.uc.Update(r.Context(), r.PathValue("id"), shopID, req.PriceIDR, req.Stock, req.Name, req.Category, req.Description)
 	if err != nil {
 		switch {
 		case errors.Is(err, domain.ErrProductNotFound):
@@ -163,13 +189,13 @@ func (h *ProductHandler) UpdateMitraProduct(w http.ResponseWriter, r *http.Reque
 	httputil.WriteJSON(w, http.StatusOK, item)
 }
 
-func (h *ProductHandler) DeleteMitraProduct(w http.ResponseWriter, r *http.Request) {
-	merchantID := r.Header.Get(middleware.HeaderUserID)
-	if merchantID == "" || r.Header.Get(middleware.HeaderUserRole) != "MITRA" {
-		httputil.WriteError(w, http.StatusForbidden, "FORBIDDEN", "mitra role required")
+func (h *ProductHandler) DeleteSellerProduct(w http.ResponseWriter, r *http.Request) {
+	shopID, ok := requireShopCatalogAccess(r, true)
+	if !ok {
+		httputil.WriteError(w, http.StatusForbidden, "FORBIDDEN", "SELLER_OWNER or SELLER_CATALOG_ADMIN role required")
 		return
 	}
-	if err := h.uc.Delete(r.Context(), r.PathValue("id"), merchantID); err != nil {
+	if err := h.uc.Delete(r.Context(), r.PathValue("id"), shopID); err != nil {
 		switch {
 		case errors.Is(err, domain.ErrProductNotFound):
 			httputil.WriteError(w, http.StatusNotFound, "NOT_FOUND", err.Error())
@@ -239,5 +265,27 @@ func (h *ProductHandler) Moderate(w http.ResponseWriter, r *http.Request) {
 
 	log.Printf("[AUDIT] admin_id=%s action=MODERATE_PRODUCT product_id=%s status=%s reason=%q",
 		adminID, id, req.Status, req.Reason)
+	httputil.WriteJSON(w, http.StatusOK, item)
+}
+
+func (h *ProductHandler) UpdateCategoryInternal(w http.ResponseWriter, r *http.Request) {
+	adminID := r.Header.Get(middleware.HeaderAdminID)
+	if adminID == "" {
+		httputil.WriteError(w, http.StatusForbidden, "FORBIDDEN", "missing X-Admin-ID header")
+		return
+	}
+	var req struct {
+		Category string `json:"category"`
+	}
+	if err := httputil.DecodeJSON(r, &req); err != nil || req.Category == "" {
+		httputil.WriteError(w, http.StatusBadRequest, "INVALID_PAYLOAD", "category is required")
+		return
+	}
+	item, err := h.uc.UpdateCategory(r.Context(), r.PathValue("id"), req.Category)
+	if err != nil {
+		httputil.WriteError(w, http.StatusNotFound, "NOT_FOUND", err.Error())
+		return
+	}
+	log.Printf("[AUDIT] admin_id=%s action=UPDATE_CATEGORY product_id=%s category=%q", adminID, item.ID, item.Category)
 	httputil.WriteJSON(w, http.StatusOK, item)
 }

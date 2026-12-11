@@ -77,6 +77,20 @@ func (uc *OrderUsecase) TransitionStatus(ctx context.Context, orderID string, ne
 	return uc.repo.UpdateStatus(ctx, orderID, next)
 }
 
+func (uc *OrderUsecase) TransitionMerchantStatus(ctx context.Context, orderID, merchantID string, next domain.OrderStatus) (*domain.Order, error) {
+	order, err := uc.repo.FindByID(ctx, orderID)
+	if err != nil {
+		return nil, err
+	}
+	if order.MerchantID != merchantID {
+		return nil, domain.ErrOrderForbidden
+	}
+	if !order.CanTransition(next) {
+		return nil, domain.ErrInvalidTransition
+	}
+	return uc.repo.UpdateStatus(ctx, orderID, next)
+}
+
 func generateID(prefix string) string {
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)

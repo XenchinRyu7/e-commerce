@@ -38,20 +38,27 @@ export function App() {
     setLoading(true);
     setError("");
     try {
-      const [prods, ords, sysHealth] = await Promise.all([
-        internalApi.listProducts(jwt),
-        internalApi.listOrders(jwt),
+      const canReadProducts =
+        role === "SUPER_ADMIN" || role === "TRUST_SAFETY" || role === "CATEGORY_MERCH" || role === "CS_AGENT";
+      const canReadOrders =
+        role === "SUPER_ADMIN" ||
+        role === "CS_AGENT" ||
+        role === "FRAUD_RISK" ||
+        role === "FINANCE_OPS" ||
+        role === "LOGISTICS_OPS";
+      const canReadPayments =
+        role === "SUPER_ADMIN" || role === "FINANCE_OPS" || role === "CS_AGENT" || role === "FRAUD_RISK";
+
+      const [prods, ords, pays, sysHealth] = await Promise.all([
+        canReadProducts ? internalApi.listProducts(jwt) : Promise.resolve([]),
+        canReadOrders ? internalApi.listOrders(jwt) : Promise.resolve([]),
+        canReadPayments ? internalApi.listPayments(jwt) : Promise.resolve([]),
         internalApi.systemHealth(jwt),
       ]);
       setProducts(prods);
       setOrders(ords);
+      setPayments(pays);
       setHealth(sysHealth);
-
-      if (role === "SUPER_ADMIN" || role === "FINANCE_OPS" || role === "CS_AGENT") {
-        setPayments(await internalApi.listPayments(jwt));
-      } else {
-        setPayments([]);
-      }
 
       if (role === "SUPER_ADMIN") {
         const [stf, aud] = await Promise.all([

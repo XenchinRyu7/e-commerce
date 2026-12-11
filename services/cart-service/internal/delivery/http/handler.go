@@ -29,7 +29,11 @@ func (h *CartHandler) Health(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (h *CartHandler) Get(w http.ResponseWriter, r *http.Request) {
-	buyerID := buyerFromHeader(r)
+	buyerID := r.Header.Get("X-User-ID")
+	if buyerID == "" {
+		writeErr(w, http.StatusUnauthorized, "UNAUTHORIZED", "missing authenticated user context")
+		return
+	}
 	cart, err := h.uc.GetCart(r.Context(), buyerID)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "INTERNAL_ERROR", err.Error())
@@ -39,12 +43,17 @@ func (h *CartHandler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *CartHandler) AddItem(w http.ResponseWriter, r *http.Request) {
+	buyerID := r.Header.Get("X-User-ID")
+	if buyerID == "" {
+		writeErr(w, http.StatusUnauthorized, "UNAUTHORIZED", "missing authenticated user context")
+		return
+	}
 	var req domain.CartItem
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ProductID == "" {
 		writeErr(w, http.StatusBadRequest, "INVALID_PAYLOAD", "product_id is required")
 		return
 	}
-	cart, err := h.uc.AddItem(r.Context(), buyerFromHeader(r), req)
+	cart, err := h.uc.AddItem(r.Context(), buyerID, req)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "INTERNAL_ERROR", err.Error())
 		return
@@ -53,8 +62,13 @@ func (h *CartHandler) AddItem(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *CartHandler) RemoveItem(w http.ResponseWriter, r *http.Request) {
+	buyerID := r.Header.Get("X-User-ID")
+	if buyerID == "" {
+		writeErr(w, http.StatusUnauthorized, "UNAUTHORIZED", "missing authenticated user context")
+		return
+	}
 	productID := r.PathValue("product_id")
-	cart, err := h.uc.RemoveItem(r.Context(), buyerFromHeader(r), productID)
+	cart, err := h.uc.RemoveItem(r.Context(), buyerID, productID)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "INTERNAL_ERROR", err.Error())
 		return
@@ -63,15 +77,13 @@ func (h *CartHandler) RemoveItem(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *CartHandler) Clear(w http.ResponseWriter, r *http.Request) {
-	_ = h.uc.Clear(r.Context(), buyerFromHeader(r))
-	writeJSON(w, http.StatusOK, map[string]string{"status": "cleared"})
-}
-
-func buyerFromHeader(r *http.Request) string {
-	if id := r.Header.Get("X-User-ID"); id != "" {
-		return id
+	buyerID := r.Header.Get("X-User-ID")
+	if buyerID == "" {
+		writeErr(w, http.StatusUnauthorized, "UNAUTHORIZED", "missing authenticated user context")
+		return
 	}
-	return "usr_buyer_01"
+	_ = h.uc.Clear(r.Context(), buyerID)
+	writeJSON(w, http.StatusOK, map[string]string{"status": "cleared"})
 }
 
 func writeJSON(w http.ResponseWriter, status int, data interface{}) {

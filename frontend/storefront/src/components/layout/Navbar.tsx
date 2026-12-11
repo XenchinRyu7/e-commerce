@@ -25,7 +25,7 @@ export function Navbar({
   const links = [
     { to: "/", label: "Beranda", end: true },
     { to: "/orders", label: `Pesanan (${orderCount})`, end: false },
-    { to: "/mitra", label: user.role === "MITRA" ? "Mitra Studio" : "Buka Toko", end: false },
+    { to: "/mitra", label: user.role === "SELLER" ? "Seller Center" : "Buka Toko", end: false },
   ];
 
   return (
@@ -65,7 +65,9 @@ export function Navbar({
 
           <div className="hidden sm:flex items-center gap-2 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-xs">
             <span className="max-w-[140px] truncate font-semibold text-stone-900">{user.shop_name || user.name}</span>
-            <Badge variant={user.role === "MITRA" ? "success" : "neutral"}>{user.role}</Badge>
+            <Badge variant={user.role === "SELLER" ? "success" : "neutral"}>
+              {user.active_shop_role ?? user.role}
+            </Badge>
           </div>
 
           <Button variant="ghost" size="icon" onClick={onLogout} aria-label="Keluar dari akun">

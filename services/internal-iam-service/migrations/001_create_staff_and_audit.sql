@@ -1,9 +1,18 @@
 -- Database: iam_db (Cluster 1: Internal Identity & Back-Office). Never shared with auth_db.
 CREATE TABLE IF NOT EXISTS staff (
-    id            VARCHAR(64) PRIMARY KEY,
+    id            VARCHAR(64)  PRIMARY KEY,
     name          VARCHAR(120) NOT NULL,
     email         VARCHAR(160) NOT NULL UNIQUE,
-    role          VARCHAR(32)  NOT NULL,
+    role          VARCHAR(32)  NOT NULL
+                  CHECK (role IN (
+                      'SUPER_ADMIN',
+                      'CS_AGENT',
+                      'TRUST_SAFETY',
+                      'FRAUD_RISK',
+                      'FINANCE_OPS',
+                      'CATEGORY_MERCH',
+                      'LOGISTICS_OPS'
+                  )),
     active        BOOLEAN      NOT NULL DEFAULT TRUE,
     password_hash TEXT         NOT NULL,
     salt          VARCHAR(64)  NOT NULL,

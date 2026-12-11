@@ -1,10 +1,41 @@
+export type UserRole = "BUYER" | "SELLER";
+
+export type ShopTier = "REGULAR" | "OFFICIAL_STORE";
+
+export type ShopRole =
+  | "SELLER_OWNER"
+  | "SELLER_CATALOG_ADMIN"
+  | "SELLER_WAREHOUSE_ADMIN"
+  | "SELLER_CHAT_ADMIN";
+
+export interface ShopMember {
+  id: string;
+  shop_id: string;
+  shop_name?: string;
+  shop_city?: string;
+  shop_tier?: ShopTier;
+  shop_active: boolean;
+  user_id: string;
+  user_name?: string;
+  user_email?: string;
+  role: ShopRole;
+  permissions: string[];
+  active: boolean;
+  created_at: string;
+}
+
 export interface User {
   id: string;
   name: string;
   email: string;
-  role: "CUSTOMER" | "MITRA";
+  role: UserRole;
+  status?: "ACTIVE" | "FROZEN";
+  active_shop_id?: string;
+  active_shop_role?: ShopRole;
   shop_name?: string;
   shop_city?: string;
+  permissions?: string[];
+  shop_memberships?: ShopMember[];
 }
 
 export interface Product {
@@ -35,6 +66,7 @@ export interface Cart {
 export interface Order {
   id: string;
   buyer_id: string;
+  merchant_id?: string;
   product_id: string;
   product_name: string;
   quantity: number;

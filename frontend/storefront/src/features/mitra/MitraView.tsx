@@ -8,6 +8,7 @@ import { MitraOrdersTab } from "./MitraOrdersTab";
 interface MitraViewProps {
   shopName?: string;
   shopCity?: string;
+  shopRole?: string;
   mitraProducts: Product[];
   mitraOrders: Order[];
   shipments: Shipment[];
@@ -27,6 +28,7 @@ interface MitraViewProps {
 export function MitraView({
   shopName,
   shopCity,
+  shopRole,
   mitraProducts,
   mitraOrders,
   shipments,
@@ -50,9 +52,9 @@ export function MitraView({
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight text-stone-950">
-              {shopName || "Mitra Studio"}
+              {shopName || "Seller Center"}
             </h1>
-            <Badge variant="success">MITRA AKTIF</Badge>
+            <Badge variant="success">{shopRole || "SELLER_OWNER"}</Badge>
           </div>
           <p className="mt-1 text-sm text-stone-600">
             Dashboard manajemen toko ({shopCity || "Indonesia"}) untuk inventaris SKU dan pemenuhan pesanan.

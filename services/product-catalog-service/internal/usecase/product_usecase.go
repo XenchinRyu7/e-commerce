@@ -79,6 +79,10 @@ func (uc *ProductUsecase) Moderate(ctx context.Context, productID string, status
 	return uc.repo.UpdateStatus(ctx, productID, status)
 }
 
+func (uc *ProductUsecase) UpdateCategory(ctx context.Context, productID, category string) (*domain.Product, error) {
+	return uc.repo.UpdateCategory(ctx, productID, strings.TrimSpace(category))
+}
+
 func generateID(prefix string) string {
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)

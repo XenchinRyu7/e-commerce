@@ -9,10 +9,14 @@ import (
 )
 
 const (
-	HeaderRequestID = "X-Request-ID"
-	HeaderUserID    = "X-User-ID"
-	HeaderUserRole  = "X-User-Role"
-	HeaderAdminID   = "X-Admin-ID"
+	HeaderRequestID       = "X-Request-ID"
+	HeaderUserID          = "X-User-ID"
+	HeaderUserRole        = "X-User-Role"
+	HeaderShopID          = "X-Shop-ID"
+	HeaderShopRole        = "X-Shop-Role"
+	HeaderUserPermissions = "X-User-Permissions"
+	HeaderAdminID         = "X-Admin-ID"
+	HeaderAdminRole       = "X-Admin-Role"
 )
 
 // Chain applies middlewares in order (first argument wraps outermost).

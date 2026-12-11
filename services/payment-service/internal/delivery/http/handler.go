@@ -62,7 +62,8 @@ func (h *PaymentHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 	buyerID := r.Header.Get("X-User-ID")
 	if buyerID == "" {
-		buyerID = "usr_buyer_01"
+		writeErr(w, http.StatusUnauthorized, "UNAUTHORIZED", "missing authenticated user context")
+		return
 	}
 
 	p, err := h.uc.CreateInvoice(r.Context(), usecase.CreatePaymentInput{

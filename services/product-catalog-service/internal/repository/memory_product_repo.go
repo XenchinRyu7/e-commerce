@@ -27,7 +27,7 @@ func (r *MemoryProductRepository) seed() {
 	seeds := []*domain.Product{
 		{
 			ID:          "prd_001",
-			MerchantID:  "usr_seller_01",
+			MerchantID:  "shp_01",
 			Name:        "Mechanical Keyboard 75% Aluminum",
 			Category:    "Electronics",
 			Description: "Hot-swappable aluminum mechanical keyboard with tactile switches.",
@@ -39,7 +39,7 @@ func (r *MemoryProductRepository) seed() {
 		},
 		{
 			ID:          "prd_002",
-			MerchantID:  "usr_seller_01",
+			MerchantID:  "shp_01",
 			Name:        "USB-C GaN Charger 100W",
 			Category:    "Accessories",
 			Description: "Compact 3-port GaN fast charger for laptops and phones.",
@@ -51,7 +51,7 @@ func (r *MemoryProductRepository) seed() {
 		},
 		{
 			ID:          "prd_003",
-			MerchantID:  "usr_seller_01",
+			MerchantID:  "shp_01",
 			Name:        "Ergonomic Desk Mat Matte Black",
 			Category:    "Workspace",
 			Description: "Water-resistant vegan leather desk mat 90x40cm.",
@@ -205,6 +205,20 @@ func (r *MemoryProductRepository) UpdateStatus(_ context.Context, id string, sta
 		return nil, domain.ErrProductNotFound
 	}
 	p.Status = status
+	p.UpdatedAt = time.Now().UTC()
+	cp := *p
+	return &cp, nil
+}
+
+func (r *MemoryProductRepository) UpdateCategory(_ context.Context, id, category string) (*domain.Product, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	p, ok := r.items[id]
+	if !ok {
+		return nil, domain.ErrProductNotFound
+	}
+	p.Category = category
 	p.UpdatedAt = time.Now().UTC()
 	cp := *p
 	return &cp, nil

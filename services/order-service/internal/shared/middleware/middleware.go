@@ -5,15 +5,30 @@ import (
 	"encoding/hex"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 )
 
 const (
-	HeaderRequestID = "X-Request-ID"
-	HeaderUserID    = "X-User-ID"
-	HeaderUserRole  = "X-User-Role"
-	HeaderAdminID   = "X-Admin-ID"
+	HeaderRequestID       = "X-Request-ID"
+	HeaderUserID          = "X-User-ID"
+	HeaderUserRole        = "X-User-Role"
+	HeaderShopID          = "X-Shop-ID"
+	HeaderShopRole        = "X-Shop-Role"
+	HeaderUserPermissions = "X-User-Permissions"
+	HeaderAdminID         = "X-Admin-ID"
+	HeaderAdminRole       = "X-Admin-Role"
 )
+
+func HasPermission(r *http.Request, perm string) bool {
+	raw := r.Header.Get(HeaderUserPermissions)
+	for _, p := range strings.Split(raw, ",") {
+		if strings.TrimSpace(p) == perm {
+			return true
+		}
+	}
+	return false
+}
 
 // Chain applies middlewares in order (first argument wraps outermost).
 func Chain(h http.Handler, mws ...func(http.Handler) http.Handler) http.Handler {

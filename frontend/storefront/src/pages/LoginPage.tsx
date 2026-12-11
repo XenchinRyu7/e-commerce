@@ -23,7 +23,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
     try {
       const res = await api.login(email, password);
       onSuccess(res.user, res.access_token);
-      navigate(res.user.role === "MITRA" ? "/mitra" : "/");
+      navigate(res.user.role === "SELLER" ? "/mitra" : "/");
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -32,7 +32,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
   };
 
   return (
-    <AuthShell title="Masuk ke NusaMart" subtitle="Gunakan email dan password akun Customer atau Mitra Anda.">
+    <AuthShell title="Masuk ke NusaMart" subtitle="Gunakan email dan password akun Buyer atau Seller Anda.">
       {error && (
         <div role="alert" className="mb-4 rounded-lg border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800">
           {error}

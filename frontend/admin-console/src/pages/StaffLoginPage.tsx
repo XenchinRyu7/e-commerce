@@ -42,7 +42,7 @@ export function StaffLoginPage({ onSuccess }: StaffLoginPageProps) {
           <header className="mb-6 border-b border-slate-200 pb-4">
             <h1 className="text-xl font-bold tracking-tight text-slate-950">Internal Operations Console</h1>
             <p className="mt-1 text-xs text-slate-600">
-              Masuk menggunakan kredensial karyawan internal (internal-iam-service). Akun Customer dan Mitra tidak
+              Masuk menggunakan kredensial karyawan internal (internal-iam-service). Akun Buyer dan Seller tidak
               memiliki akses ke zona ini.
             </p>
           </header>
