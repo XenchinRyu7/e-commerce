@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
-import type { Cart, Order, Payment, Product, Shipment, ShippingRate, User } from "./domain/types";
+import type { Cart, Order, Payment, Product, Shipment, ShippingRate, ShopMember, User } from "./domain/types";
 import { api } from "./services/api";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
@@ -8,38 +8,55 @@ import { Navbar } from "./components/layout/Navbar";
 import { CatalogView } from "./features/catalog/CatalogView";
 import { CartDrawer } from "./features/cart/CartDrawer";
 import { OrdersView } from "./features/orders/OrdersView";
-import { MitraView } from "./features/mitra/MitraView";
+import { ProfileView } from "./features/profile/ProfileView";
+import { SellerCenterView } from "./features/mitra/SellerCenterView";
 import { OpenShopView } from "./features/mitra/OpenShopView";
 
-const SESSION_KEY = "nusamart_public_session_v1";
+const SESSION_KEY = "nusamart_session_v1";
+const WISHLIST_KEY = "nusamart_wishlist_v1";
 
 export function App() {
   const navigate = useNavigate();
   const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string>("");
+  const [token, setToken] = useState("");
   const [search, setSearch] = useState("");
   const [cartOpen, setCartOpen] = useState(false);
 
   const [products, setProducts] = useState<Product[]>([]);
-  const [mitraProducts, setMitraProducts] = useState<Product[]>([]);
-  const [mitraOrders, setMitraOrders] = useState<Order[]>([]);
-  const [rates, setRates] = useState<ShippingRate[]>([]);
-  const [cart, setCart] = useState<Cart | null>(null);
+  const [sellerProducts, setSellerProducts] = useState<Product[]>([]);
+  const [sellerOrders, setSellerOrders] = useState<Order[]>([]);
+  const [shopMembers, setShopMembers] = useState<ShopMember[]>([]);
+  const [cart, setCart] = useState<Cart>({ buyer_id: "", items: [], total_idr: 0, total_items: 0 });
   const [orders, setOrders] = useState<Order[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
+  const [rates, setRates] = useState<ShippingRate[]>([]);
   const [shipments, setShipments] = useState<Shipment[]>([]);
+  const [selectedCourier, setSelectedCourier] = useState("JNE_REG");
+  const [selectedPayment, setSelectedPayment] = useState("VA_BCA");
+  const [wishlist, setWishlist] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(WISHLIST_KEY) || "[]") as string[];
+    } catch {
+      return [];
+    }
+  });
 
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
-  const [checkingOut, setCheckingOut] = useState(false);
-
-  const [selectedCourier, setSelectedCourier] = useState("JNE_REG");
-  const [selectedPayment, setSelectedPayment] = useState("VA_BCA");
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   const notify = (type: "ok" | "err", text: string) => {
     setToast({ type, text });
     window.setTimeout(() => setToast(null), 4000);
+  };
+
+  const toggleWishlist = (productId: string) => {
+    setWishlist((prev) => {
+      const next = prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId];
+      localStorage.setItem(WISHLIST_KEY, JSON.stringify(next));
+      return next;
+    });
   };
 
   const refreshAll = async (jwt: string, currentUser?: User | null) => {
@@ -66,15 +83,19 @@ export function App() {
       if (targetUser?.role === "SELLER") {
         const canReadCatalog = perms.length === 0 || perms.includes("shop:catalog:read");
         const canReadOrders = perms.length === 0 || perms.includes("shop:orders:read");
-        const [mp, mo] = await Promise.all([
+        const shopId = targetUser.active_shop_id;
+        const [mp, mo, mbrs] = await Promise.all([
           canReadCatalog ? api.listSellerProducts(jwt) : Promise.resolve([]),
           canReadOrders ? api.listSellerOrders(jwt) : Promise.resolve([]),
+          shopId ? api.listShopMembers(jwt, shopId).catch(() => []) : Promise.resolve([]),
         ]);
-        setMitraProducts(mp);
-        setMitraOrders(mo);
+        setSellerProducts(mp);
+        setSellerOrders(mo);
+        setShopMembers(mbrs);
       } else {
-        setMitraProducts([]);
-        setMitraOrders([]);
+        setSellerProducts([]);
+        setSellerOrders([]);
+        setShopMembers([]);
       }
     } catch (err) {
       setLoadError((err as Error).message);
@@ -112,39 +133,150 @@ export function App() {
 
   const isAuthed = Boolean(user && token);
 
+  const renderSellerCenter = () =>
+    user!.role === "SELLER" ? (
+      <>
+        {toast && (
+          <div role="status" aria-live="polite" className="fixed bottom-4 right-4 z-50 max-w-md">
+            <div
+              className={`rounded-xl border px-4 py-3 text-xs font-semibold shadow-lg ${
+                toast.type === "ok"
+                  ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                  : "border-red-300 bg-red-50 text-red-900"
+              }`}
+            >
+              {toast.text}
+            </div>
+          </div>
+        )}
+        <SellerCenterView
+          user={user!}
+          products={sellerProducts}
+          orders={sellerOrders}
+          shipments={shipments}
+          members={shopMembers}
+          onCreateProduct={async (payload) => {
+            try {
+              await api.createProduct(token, payload);
+              await refreshAll(token, user);
+              notify("ok", "Produk berhasil dipublikasikan ke katalog.");
+            } catch (err) {
+              notify("err", (err as Error).message);
+            }
+          }}
+          onUpdateProduct={async (id, payload) => {
+            try {
+              await api.updateSellerProduct(token, id, payload);
+              await refreshAll(token, user);
+              notify("ok", `SKU ${id} berhasil diperbarui.`);
+            } catch (err) {
+              notify("err", (err as Error).message);
+            }
+          }}
+          onDeleteProduct={async (id) => {
+            try {
+              await api.deleteSellerProduct(token, id);
+              await refreshAll(token, user);
+              notify("ok", `SKU ${id} dihapus dari katalog.`);
+            } catch (err) {
+              notify("err", (err as Error).message);
+            }
+          }}
+          onDispatchOrder={async (orderId) => {
+            try {
+              const ship = await api.requestSellerPickup(token, orderId, selectedCourier);
+              await refreshAll(token, user);
+              notify("ok", `Resi ${ship.awb_number} diterbitkan (${ship.courier}).`);
+            } catch (err) {
+              notify("err", (err as Error).message);
+            }
+          }}
+          onMarkDelivered={async (orderId) => {
+            try {
+              await api.updateSellerOrderStatus(token, orderId, "DELIVERED");
+              await refreshAll(token, user);
+              notify("ok", `Pesanan ${orderId} ditandai tiba.`);
+            } catch (err) {
+              notify("err", (err as Error).message);
+            }
+          }}
+          onAddMember={async (email, role) => {
+            try {
+              await api.addShopMember(token, user!.active_shop_id!, { email, role });
+              await refreshAll(token, user);
+              notify("ok", `${email} ditambahkan sebagai ${role}.`);
+            } catch (err) {
+              notify("err", (err as Error).message);
+            }
+          }}
+          onUpdateMemberRole={async (memberId, role) => {
+            try {
+              await api.updateShopMember(token, user!.active_shop_id!, memberId, { role });
+              await refreshAll(token, user);
+              notify("ok", `Sub-role anggota diperbarui menjadi ${role}.`);
+            } catch (err) {
+              notify("err", (err as Error).message);
+            }
+          }}
+          onRemoveMember={async (memberId) => {
+            try {
+              await api.removeShopMember(token, user!.active_shop_id!, memberId);
+              await refreshAll(token, user);
+              notify("ok", "Anggota dihapus dari tim toko.");
+            } catch (err) {
+              notify("err", (err as Error).message);
+            }
+          }}
+          onWithdrawRequest={(amount, bank) => {
+            notify("ok", `Permintaan tarik saldo Rp ${amount.toLocaleString("id-ID")} ke ${bank} sedang diproses.`);
+          }}
+          onLogout={handleLogout}
+        />
+      </>
+    ) : (
+      <Navigate to="/open-shop" replace />
+    );
+
   return (
     <Routes>
       <Route
         path="/login"
-        element={isAuthed ? <Navigate to="/" replace /> : <LoginPage onSuccess={persistSession} />}
+        element={isAuthed ? <Navigate to={user!.role === "SELLER" ? "/seller" : "/"} replace /> : <LoginPage onSuccess={persistSession} />}
       />
       <Route
         path="/register"
         element={isAuthed ? <Navigate to="/" replace /> : <RegisterPage onSuccess={persistSession} />}
       />
+
+      {/* Dedicated Full-Bleed Seller Center routes (Tokopedia Seller layout) */}
+      <Route path="/seller" element={!isAuthed ? <Navigate to="/login" replace /> : renderSellerCenter()} />
+      <Route path="/mitra" element={!isAuthed ? <Navigate to="/login" replace /> : renderSellerCenter()} />
+
+      {/* Public Buyer Storefront Shell */}
       <Route
         path="/*"
         element={
           !isAuthed ? (
             <Navigate to="/login" replace />
           ) : (
-            <div className="flex min-h-screen flex-col bg-stone-50 text-stone-950">
+            <div className="min-h-screen bg-stone-50 text-stone-900">
               <Navbar
                 user={user!}
                 search={search}
-                cartCount={cart?.total_items ?? 0}
+                cartCount={cart.total_items}
                 orderCount={orders.length}
+                wishlistCount={wishlist.length}
                 onSearchChange={setSearch}
                 onOpenCart={() => setCartOpen(true)}
                 onLogout={handleLogout}
               />
 
               {toast && (
-                <div role="status" aria-live="polite" className="fixed bottom-4 right-4 z-50 max-w-sm">
+                <div role="status" aria-live="polite" className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
                   <div
-                    className={`rounded-lg border px-4 py-3 text-xs font-semibold shadow-md ${
+                    className={`rounded-xl border px-4 py-2.5 text-xs font-medium ${
                       toast.type === "ok"
-                        ? "border-stone-800 bg-stone-900 text-white"
+                        ? "border-emerald-300 bg-emerald-50 text-emerald-900"
                         : "border-red-300 bg-red-50 text-red-900"
                     }`}
                   >
@@ -153,7 +285,7 @@ export function App() {
                 </div>
               )}
 
-              <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+              <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
                 <Routes>
                   <Route
                     path="/"
@@ -163,17 +295,18 @@ export function App() {
                         loading={loading}
                         error={loadError}
                         search={search}
+                        wishlist={wishlist}
+                        onToggleWishlist={toggleWishlist}
                         onRetry={() => void refreshAll(token)}
                         onAddToCart={async (p) => {
                           try {
-                            setCart(
-                              await api.addToCart(token, {
-                                product_id: p.id,
-                                product_name: p.name,
-                                price_idr: p.price_idr,
-                                quantity: 1,
-                              })
-                            );
+                            const updated = await api.addToCart(token, {
+                              product_id: p.id,
+                              product_name: p.name,
+                              price_idr: p.price_idr,
+                              quantity: 1,
+                            });
+                            setCart(updated);
                             notify("ok", `Ditambahkan ke keranjang: ${p.name}`);
                           } catch (err) {
                             notify("err", (err as Error).message);
@@ -214,62 +347,36 @@ export function App() {
                     }
                   />
                   <Route
-                    path="/mitra"
+                    path="/profile"
+                    element={
+                      <ProfileView
+                        user={user!}
+                        orders={orders}
+                        products={products}
+                        wishlist={wishlist}
+                        onToggleWishlist={toggleWishlist}
+                        onAddToCart={async (p) => {
+                          try {
+                            const updated = await api.addToCart(token, {
+                              product_id: p.id,
+                              product_name: p.name,
+                              price_idr: p.price_idr,
+                              quantity: 1,
+                            });
+                            setCart(updated);
+                            notify("ok", `Ditambahkan ke keranjang: ${p.name}`);
+                          } catch (err) {
+                            notify("err", (err as Error).message);
+                          }
+                        }}
+                      />
+                    }
+                  />
+                  <Route
+                    path="/open-shop"
                     element={
                       user!.role === "SELLER" ? (
-                        <MitraView
-                          shopName={user!.shop_name}
-                          shopCity={user!.shop_city}
-                          shopRole={user!.active_shop_role}
-                          mitraProducts={mitraProducts}
-                          mitraOrders={mitraOrders}
-                          shipments={shipments}
-                          onCreateProduct={async (payload) => {
-                            try {
-                              await api.createProduct(token, payload);
-                              await refreshAll(token, user);
-                              notify("ok", "Produk berhasil dipublikasikan ke katalog.");
-                            } catch (err) {
-                              notify("err", (err as Error).message);
-                            }
-                          }}
-                          onUpdateProduct={async (id, payload) => {
-                            try {
-                              await api.updateSellerProduct(token, id, payload);
-                              await refreshAll(token, user);
-                              notify("ok", `SKU ${id} berhasil diperbarui.`);
-                            } catch (err) {
-                              notify("err", (err as Error).message);
-                            }
-                          }}
-                          onDeleteProduct={async (id) => {
-                            try {
-                              await api.deleteSellerProduct(token, id);
-                              await refreshAll(token, user);
-                              notify("ok", `SKU ${id} dihapus dari katalog.`);
-                            } catch (err) {
-                              notify("err", (err as Error).message);
-                            }
-                          }}
-                          onDispatchOrder={async (orderId) => {
-                            try {
-                              const ship = await api.requestSellerPickup(token, orderId, selectedCourier);
-                              await refreshAll(token, user);
-                              notify("ok", `Resi ${ship.awb_number} diterbitkan (${ship.courier}).`);
-                            } catch (err) {
-                              notify("err", (err as Error).message);
-                            }
-                          }}
-                          onMarkDelivered={async (orderId) => {
-                            try {
-                              await api.updateSellerOrderStatus(token, orderId, "DELIVERED");
-                              await refreshAll(token, user);
-                              notify("ok", `Pesanan ${orderId} ditandai tiba.`);
-                            } catch (err) {
-                              notify("err", (err as Error).message);
-                            }
-                          }}
-                        />
+                        <Navigate to="/seller" replace />
                       ) : (
                         <OpenShopView
                           onUpgrade={async (shopName, shopCity) => {
@@ -279,6 +386,7 @@ export function App() {
                                 shop_city: shopCity,
                               });
                               persistSession(res.user, res.access_token);
+                              navigate("/seller", { replace: true });
                               notify("ok", `Toko "${shopName}" aktif. Akun Anda kini berstatus SELLER_OWNER.`);
                             } catch (err) {
                               notify("err", (err as Error).message);
@@ -292,34 +400,29 @@ export function App() {
                 </Routes>
               </main>
 
-              <footer className="border-t border-stone-200 bg-white py-4">
-                <div className="mx-auto flex max-w-6xl items-center justify-between px-4 text-xs text-stone-600 sm:px-6">
-                  <span>NusaMart Storefront (DMZ Zone)</span>
-                  <span>Customer & Mitra Portal</span>
-                </div>
-              </footer>
-
               <CartDrawer
                 open={cartOpen}
                 cart={cart}
                 rates={rates}
                 selectedCourier={selectedCourier}
                 selectedPayment={selectedPayment}
-                submitting={checkingOut}
+                submitting={checkoutBusy}
+                onClose={() => setCartOpen(false)}
                 onSelectCourier={setSelectedCourier}
                 onSelectPayment={setSelectedPayment}
-                onRemoveItem={async (pid) => {
+                onRemoveItem={async (productId) => {
                   try {
-                    setCart(await api.removeFromCart(token, pid));
+                    const updated = await api.removeFromCart(token, productId);
+                    setCart(updated);
                   } catch (err) {
                     notify("err", (err as Error).message);
                   }
                 }}
                 onCheckout={async () => {
-                  if (!cart || cart.items.length === 0) return;
-                  const shippingCost = rates.find((r) => r.code === selectedCourier)?.cost_idr ?? 18000;
-                  setCheckingOut(true);
+                  if (cart.items.length === 0) return;
+                  setCheckoutBusy(true);
                   try {
+                    const shippingCost = rates.find((r) => r.code === selectedCourier)?.cost_idr ?? 18000;
                     for (const item of cart.items) {
                       const order = await api.createOrder(token, item.product_id, item.quantity);
                       await api.createPayment(token, {
@@ -329,17 +432,16 @@ export function App() {
                       });
                     }
                     await api.clearCart(token);
-                    await refreshAll(token);
                     setCartOpen(false);
+                    await refreshAll(token);
                     navigate("/orders");
-                    notify("ok", "Checkout berhasil. Tagihan pembayaran siap dibayar.");
+                    notify("ok", "Checkout berhasil! Silakan selesaikan pembayaran Virtual Account pada halaman Transaksi.");
                   } catch (err) {
                     notify("err", (err as Error).message);
                   } finally {
-                    setCheckingOut(false);
+                    setCheckoutBusy(false);
                   }
                 }}
-                onClose={() => setCartOpen(false)}
               />
             </div>
           )

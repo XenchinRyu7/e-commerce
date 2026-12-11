@@ -23,7 +23,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
     try {
       const res = await api.login(email, password);
       onSuccess(res.user, res.access_token);
-      navigate(res.user.role === "SELLER" ? "/mitra" : "/");
+      navigate(res.user.role === "SELLER" ? "/seller" : "/");
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -75,34 +75,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
         </Button>
       </form>
 
-      <div className="mt-5 border-t border-stone-200 pt-4">
-        <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-stone-500">
-          Quick-Fill Akun Demo (Buyer &amp; Sub-Role Seller)
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {[
-            { label: "Buyer", email: "buyer@nusamart.id" },
-            { label: "Seller Owner", email: "seller@nusamart.id" },
-            { label: "Admin Katalog", email: "catalog.seller@nusamart.id" },
-            { label: "Admin Gudang", email: "warehouse.seller@nusamart.id" },
-            { label: "Admin Chat", email: "chat.seller@nusamart.id" },
-          ].map((d) => (
-            <button
-              key={d.email}
-              type="button"
-              onClick={() => {
-                setEmail(d.email);
-                setPassword("NusaMart@2026!");
-              }}
-              className="rounded-md border border-stone-300 bg-stone-50 px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-200 cursor-pointer"
-            >
-              {d.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <p className="mt-5 text-center text-xs text-stone-600">
+      <p className="mt-6 text-center text-xs text-stone-600">
         Belum punya akun NusaMart?{" "}
         <Link to="/register" className="font-semibold text-emerald-700 underline-offset-4 hover:underline">
           Daftar akun baru

@@ -7,16 +7,6 @@ interface StaffLoginPageProps {
   onSuccess: (staff: Staff, token: string) => void;
 }
 
-const DEMO_ROLES = [
-  { role: "SUPER_ADMIN", email: "superadmin@ops.nusamart.id", label: "Super Admin" },
-  { role: "CS_AGENT", email: "cs@ops.nusamart.id", label: "CS Resolution" },
-  { role: "TRUST_SAFETY", email: "trust@ops.nusamart.id", label: "Trust & Safety" },
-  { role: "FRAUD_RISK", email: "fraud@ops.nusamart.id", label: "Fraud & Risk" },
-  { role: "FINANCE_OPS", email: "finance@ops.nusamart.id", label: "Finance Ops" },
-  { role: "CATEGORY_MERCH", email: "merch@ops.nusamart.id", label: "Merchandising" },
-  { role: "LOGISTICS_OPS", email: "logistics@ops.nusamart.id", label: "Logistics Ops" },
-];
-
 export function StaffLoginPage({ onSuccess }: StaffLoginPageProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -94,27 +84,6 @@ export function StaffLoginPage({ onSuccess }: StaffLoginPageProps) {
               {loading ? "Memverifikasi kredensial..." : "Masuk ke Console Divisi"}
             </Button>
           </form>
-
-          <div className="mt-6 border-t border-slate-200 pt-4">
-            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Quick-Fill Akun Demo (7 Role Internal)
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {DEMO_ROLES.map((d) => (
-                <button
-                  key={d.role}
-                  type="button"
-                  onClick={() => {
-                    setEmail(d.email);
-                    setPassword("NusaOps#2026");
-                  }}
-                  className="rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-200 cursor-pointer"
-                >
-                  {d.label}
-                </button>
-              ))}
-            </div>
-          </div>
         </Panel>
       </main>
 
