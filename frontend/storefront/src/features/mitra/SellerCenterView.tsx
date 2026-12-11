@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -12,10 +12,10 @@ import {
   MessageSquare,
   Send,
   Settings,
-  ShieldCheck,
   Store,
   Trash2,
   TrendingUp,
+  User as UserIcon,
   UserPlus,
   Users,
   Wallet,
@@ -78,7 +78,7 @@ const INITIAL_CHATS: ChatThread[] = [
     unread: false,
     messages: [
       { from: "buyer", text: "Bisa buat charge MacBook Pro 14 inch sambil cas HP?", time: "Kemarin" },
-      { from: "seller", text: "Bisa kak! Port USB-C1 support 65W + USB-C2 30W secara bersamaan.", time: "Kemarin" },
+      { from: "seller", text: "Bisa kak, port USB-C1 support 65W + USB-C2 30W bersamaan.", time: "Kemarin" },
     ],
   },
 ];
@@ -124,6 +124,18 @@ export function SellerCenterView({
 
   const [section, setSection] = useState<SellerSection>(defaultSection);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+        setProfileOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, []);
 
   // Chat state
   const [threads, setThreads] = useState<ChatThread[]>(INITIAL_CHATS);
@@ -141,6 +153,12 @@ export function SellerCenterView({
   const [memberEmail, setMemberEmail] = useState("");
   const [memberRole, setMemberRole] = useState<ShopRole>("SELLER_CATALOG_ADMIN");
   const [addingMember, setAddingMember] = useState(false);
+
+  const initials = user.name
+    .split(" ")
+    .slice(0, 2)
+    .map((s) => s[0]?.toUpperCase() ?? "")
+    .join("");
 
   const lowStockCount = products.filter((p) => p.stock <= 5).length;
   const needProcessCount = orders.filter((o) => o.status === "PROCESSING").length;
@@ -160,13 +178,13 @@ export function SellerCenterView({
     badge?: number;
     allowed: boolean;
   }> = [
-    { id: "overview", label: "Ringkasan Toko", icon: BarChart3, allowed: true },
-    { id: "products", label: "Produk & Inventaris", icon: Box, badge: products.length, allowed: canCatalogRead },
-    { id: "orders", label: "Pesanan & Pengiriman", icon: ClipboardList, badge: needProcessCount, allowed: canOrdersRead },
-    { id: "chat", label: "Chat Pembeli", icon: MessageSquare, badge: unreadChatCount, allowed: canChat },
-    { id: "finance", label: "Keuangan & Saldo", icon: Wallet, allowed: canWithdraw },
-    { id: "team", label: "Tim Toko & Sub-Role", icon: Users, badge: members.length, allowed: canManageTeam },
-    { id: "settings", label: "Pengaturan Toko", icon: Settings, allowed: canManageShop },
+    { id: "overview", label: "Ringkasan", icon: BarChart3, allowed: true },
+    { id: "products", label: "Produk", icon: Box, badge: products.length, allowed: canCatalogRead },
+    { id: "orders", label: "Pesanan", icon: ClipboardList, badge: needProcessCount, allowed: canOrdersRead },
+    { id: "chat", label: "Chat", icon: MessageSquare, badge: unreadChatCount, allowed: canChat },
+    { id: "finance", label: "Keuangan", icon: Wallet, allowed: canWithdraw },
+    { id: "team", label: "Tim Toko", icon: Users, badge: members.length, allowed: canManageTeam },
+    { id: "settings", label: "Pengaturan", icon: Settings, allowed: canManageShop },
   ];
 
   const activeThread = threads.find((t) => t.id === activeThreadId) ?? threads[0];
@@ -215,23 +233,17 @@ export function SellerCenterView({
     <div className="flex h-full flex-col justify-between bg-white border-r border-[#E5E7EB]">
       <div className="overflow-y-auto">
         <div className="border-b border-[#E5E7EB] px-4 py-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-base font-extrabold tracking-tight text-[#00AA5B]">
-              nusamart <span className="font-semibold text-[#111827]">seller</span>
-            </span>
-          </div>
+          <span className="text-base font-extrabold tracking-tight text-[#00AA5B]">
+            nusamart <span className="font-semibold text-[#111827]">seller</span>
+          </span>
 
           <div className="flex items-center gap-2.5 pt-1">
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#111827] text-xs font-bold text-white shrink-0">
+            <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#111827] text-xs font-bold text-white shrink-0">
               <Store className="h-4 w-4" />
             </span>
             <div className="min-w-0">
               <div className="truncate text-xs font-bold text-[#111827]">{user.shop_name || "Toko Saya"}</div>
-              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#6B7280]">
-                <span className="font-medium text-[#008A48]">Official Store</span>
-                <span>·</span>
-                <span className="font-mono text-[10px]">{user.active_shop_id}</span>
-              </div>
+              <div className="mt-0.5 text-[11px] font-medium text-[#008A48]">Official Store</div>
             </div>
           </div>
         </div>
@@ -277,10 +289,7 @@ export function SellerCenterView({
         </nav>
       </div>
 
-      <div className="border-t border-[#E5E7EB] p-3 space-y-1.5">
-        <div className="px-2 pb-1 text-[11px] text-[#6B7280]">
-          Peran: <span className="font-mono font-semibold text-[#111827]">{user.active_shop_role}</span>
-        </div>
+      <div className="border-t border-[#E5E7EB] p-3">
         <button
           type="button"
           onClick={() => navigate("/")}
@@ -289,40 +298,26 @@ export function SellerCenterView({
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>Ke Storefront</span>
         </button>
-        <button
-          type="button"
-          onClick={onLogout}
-          className="flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[#B91C1C] hover:bg-[#FEF2F2]"
-        >
-          <LogOut className="h-3.5 w-3.5" />
-          <span>Keluar</span>
-        </button>
       </div>
     </div>
   );
 
-  const renderLocked = (title: string, requiredRoles: string, scope: string) => (
-    <Card className="p-8 text-center space-y-3 border-amber-200 bg-amber-50/40">
-      <Lock className="mx-auto h-8 w-8 text-amber-700" />
-      <h2 className="text-base font-bold text-stone-950">Akses Terbatas — {title}</h2>
-      <p className="mx-auto max-w-md text-xs text-stone-600 leading-relaxed">
-        Akun Anda login sebagai <strong className="font-mono text-stone-900">{user.active_shop_role}</strong>. Modul{" "}
-        <strong>{title}</strong> membutuhkan izin <code className="rounded bg-stone-200 px-1 py-0.5">{scope}</code>{" "}
-        yang hanya dimiliki oleh <strong>{requiredRoles}</strong>.
-      </p>
+  const renderLocked = (title: string, requiredRoles: string) => (
+    <Card className="p-8 text-center space-y-2">
+      <Lock className="mx-auto h-6 w-6 text-[#9CA3AF]" />
+      <h2 className="text-sm font-bold text-[#111827]">{title}</h2>
+      <p className="text-xs text-[#6B7280]">Hanya tersedia untuk {requiredRoles}.</p>
     </Card>
   );
 
   return (
-    <div className="flex min-h-screen bg-stone-50 text-stone-900">
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:block lg:w-64 lg:shrink-0 sticky top-0 h-screen">{sidebarBody}</aside>
+    <div className="flex min-h-screen bg-[#F4F5F7] text-[#111827]">
+      <aside className="hidden lg:block lg:w-60 lg:shrink-0 sticky top-0 h-screen">{sidebarBody}</aside>
 
-      {/* Mobile Drawer */}
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="w-72 max-w-[82vw] h-full shadow-xl">{sidebarBody}</div>
-          <div className="flex-1 bg-stone-950/40 p-3 flex justify-end items-start">
+          <div className="w-64 max-w-[82vw] h-full shadow-xl">{sidebarBody}</div>
+          <div className="flex-1 bg-[#111827]/30 p-3 flex justify-end items-start">
             <Button variant="outline" size="icon" onClick={() => setMobileNavOpen(false)} aria-label="Tutup menu">
               <X className="h-4 w-4" />
             </Button>
@@ -330,25 +325,79 @@ export function SellerCenterView({
         </div>
       )}
 
-      {/* Main Seller Workspace */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-stone-200 bg-white px-4 py-3 sm:px-6">
+        {/* Top Seller Header with Circular Profile Dropdown */}
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-[#E5E7EB] bg-white px-4 sm:px-6">
           <div className="flex items-center gap-3 min-w-0">
             <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileNavOpen(true)}>
               <Menu className="h-4 w-4" />
             </Button>
-            <div className="min-w-0">
-              <h1 className="truncate text-sm sm:text-base font-bold text-stone-950">
-                {navItems.find((i) => i.id === section)?.label}
-              </h1>
-              <p className="hidden sm:block text-[11px] text-stone-500">
-                {user.shop_name} · Masuk sebagai {user.name} ({user.active_shop_role})
-              </p>
-            </div>
+            <h1 className="truncate text-sm font-bold text-[#111827]">
+              {navItems.find((i) => i.id === section)?.label}
+            </h1>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-3 shrink-0" ref={profileRef}>
             <Badge variant="success">{user.active_shop_role}</Badge>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setProfileOpen((v) => !v)}
+                aria-label="Menu akun"
+                title={user.name}
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#111827] text-xs font-bold text-white ring-2 ring-transparent transition-all hover:ring-[#00AA5B]/40"
+              >
+                {initials || "S"}
+              </button>
+
+              {profileOpen && (
+                <div className="absolute right-0 mt-2 w-60 rounded-xl border border-[#E5E7EB] bg-white py-1.5 shadow-xl z-40">
+                  <div className="border-b border-[#F3F4F6] px-4 py-2.5">
+                    <div className="text-xs font-bold text-[#111827] truncate">{user.name}</div>
+                    <div className="text-[11px] text-[#6B7280] truncate">{user.email}</div>
+                  </div>
+                  <div className="py-1 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => { setProfileOpen(false); navigate("/"); }}
+                      className="flex w-full items-center gap-2.5 px-4 py-2 text-[#374151] hover:bg-[#F9FAFB]"
+                    >
+                      <Store className="h-4 w-4 text-[#6B7280]" />
+                      <span>Ke Storefront</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setProfileOpen(false); navigate("/profile"); }}
+                      className="flex w-full items-center gap-2.5 px-4 py-2 text-[#374151] hover:bg-[#F9FAFB]"
+                    >
+                      <UserIcon className="h-4 w-4 text-[#6B7280]" />
+                      <span>Profil Saya</span>
+                    </button>
+                    {canManageShop && (
+                      <button
+                        type="button"
+                        onClick={() => { setProfileOpen(false); setSection("settings"); }}
+                        className="flex w-full items-center gap-2.5 px-4 py-2 text-[#374151] hover:bg-[#F9FAFB]"
+                      >
+                        <Settings className="h-4 w-4 text-[#6B7280]" />
+                        <span>Pengaturan Toko</span>
+                      </button>
+                    )}
+                  </div>
+                  <div className="border-t border-[#F3F4F6] pt-1 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => { setProfileOpen(false); onLogout(); }}
+                      className="flex w-full items-center gap-2.5 px-4 py-2 text-[#B91C1C] hover:bg-[#FEF2F2]"
+                    >
+                      <LogOut className="h-4 w-4" />
+                      <span>Keluar</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
@@ -356,81 +405,68 @@ export function SellerCenterView({
           {/* 1. OVERVIEW */}
           {section === "overview" && (
             <>
-              {/* Penting Hari Ini (Tokopedia Seller signature strip) */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-stone-900">Penting Hari Ini</h2>
-                  <span className="text-xs text-stone-500">Aktivitas yang perlu segera ditangani toko</span>
-                </div>
+              <div className="space-y-3">
+                <h2 className="text-sm font-bold text-[#111827]">Penting Hari Ini</h2>
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                   <button
                     type="button"
                     onClick={() => setSection("orders")}
-                    className="rounded-xl border border-stone-200 bg-white p-4 text-left hover:border-emerald-400 transition-colors cursor-pointer"
+                    className="rounded-xl border border-[#E5E7EB] bg-white p-4 text-left transition-colors hover:border-[#00AA5B]"
                   >
-                    <div className="text-xs font-medium text-stone-500">Pesanan Perlu Diproses</div>
-                    <div className="mt-1.5 text-2xl font-extrabold tabular-nums text-emerald-700">{needProcessCount}</div>
-                    <div className="mt-1 text-[11px] text-stone-500">Siap packing &amp; cetak resi</div>
+                    <div className="text-xs font-medium text-[#6B7280]">Perlu Diproses</div>
+                    <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#008A48]">{needProcessCount}</div>
                   </button>
                   <button
                     type="button"
                     onClick={() => setSection("orders")}
-                    className="rounded-xl border border-stone-200 bg-white p-4 text-left hover:border-emerald-400 transition-colors cursor-pointer"
+                    className="rounded-xl border border-[#E5E7EB] bg-white p-4 text-left transition-colors hover:border-[#00AA5B]"
                   >
-                    <div className="text-xs font-medium text-stone-500">Dalam Pengiriman</div>
-                    <div className="mt-1.5 text-2xl font-extrabold tabular-nums text-stone-950">{shippedCount}</div>
-                    <div className="mt-1 text-[11px] text-stone-500">Komplain aktif: {disputedCount}</div>
+                    <div className="text-xs font-medium text-[#6B7280]">Dalam Pengiriman</div>
+                    <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#111827]">{shippedCount}</div>
                   </button>
                   <button
                     type="button"
                     onClick={() => setSection("products")}
-                    className="rounded-xl border border-stone-200 bg-white p-4 text-left hover:border-emerald-400 transition-colors cursor-pointer"
+                    className="rounded-xl border border-[#E5E7EB] bg-white p-4 text-left transition-colors hover:border-[#00AA5B]"
                   >
-                    <div className="text-xs font-medium text-stone-500">Stok Menipis (&le; 5)</div>
-                    <div className="mt-1.5 text-2xl font-extrabold tabular-nums text-amber-700">{lowStockCount}</div>
-                    <div className="mt-1 text-[11px] text-stone-500">Dari {products.length} SKU aktif</div>
+                    <div className="text-xs font-medium text-[#6B7280]">Stok Menipis</div>
+                    <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#B45309]">{lowStockCount}</div>
                   </button>
                   <button
                     type="button"
                     onClick={() => setSection("chat")}
-                    className="rounded-xl border border-stone-200 bg-white p-4 text-left hover:border-emerald-400 transition-colors cursor-pointer"
+                    className="rounded-xl border border-[#E5E7EB] bg-white p-4 text-left transition-colors hover:border-[#00AA5B]"
                   >
-                    <div className="text-xs font-medium text-stone-500">Chat Belum Dibalas</div>
-                    <div className="mt-1.5 text-2xl font-extrabold tabular-nums text-stone-950">{unreadChatCount}</div>
-                    <div className="mt-1 text-[11px] text-stone-500">Kecepatan balas: 4 menit</div>
+                    <div className="text-xs font-medium text-[#6B7280]">Chat Belum Dibalas</div>
+                    <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#111827]">{unreadChatCount}</div>
                   </button>
                 </div>
               </div>
 
-              {/* Analytics & Shop Health */}
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 <Card className="p-5 lg:col-span-2 space-y-4">
                   <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className="text-sm font-bold text-stone-950">Statistik Pendapatan Toko</h3>
-                      <p className="text-xs text-stone-500">Ringkasan omzet &amp; saldo siap cair</p>
-                    </div>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                      <TrendingUp className="h-3.5 w-3.5" /> +18.4% minggu ini
+                    <h3 className="text-sm font-bold text-[#111827]">Pendapatan Toko</h3>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#008A48]">
+                      <TrendingUp className="h-3.5 w-3.5" /> +18.4%
                     </span>
                   </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="rounded-xl bg-stone-50 p-4">
-                      <div className="text-xs text-stone-500">Omzet Tercatat</div>
-                      <div className="mt-1 text-2xl font-extrabold tabular-nums text-stone-950">{formatIDR(totalRevenue)}</div>
+                    <div className="rounded-lg bg-[#F9FAFB] p-3.5">
+                      <div className="text-xs text-[#6B7280]">Omzet</div>
+                      <div className="mt-1 text-xl font-extrabold tabular-nums text-[#111827]">{formatIDR(totalRevenue)}</div>
                     </div>
-                    <div className="rounded-xl bg-emerald-50/70 p-4">
-                      <div className="text-xs text-emerald-800">Saldo Siap Tarik</div>
-                      <div className="mt-1 text-2xl font-extrabold tabular-nums text-emerald-800">{formatIDR(withdrawableBalance)}</div>
+                    <div className="rounded-lg bg-[#EBFBF3]/70 p-3.5">
+                      <div className="text-xs text-[#008A48]">Saldo Siap Tarik</div>
+                      <div className="mt-1 text-xl font-extrabold tabular-nums text-[#008A48]">{formatIDR(withdrawableBalance)}</div>
                     </div>
                   </div>
-                  {/* Crisp vector SVG revenue trend */}
                   <div className="pt-2">
                     <div className="mb-2 flex items-center justify-between text-[11px] text-[#6B7280]">
-                      <span className="font-semibold text-[#374151]">Tren Penjualan 7 Hari Terakhir</span>
+                      <span className="font-semibold text-[#374151]">7 Hari Terakhir</span>
                       <span className="font-mono">Sen — Min</span>
                     </div>
-                    <svg viewBox="0 0 420 110" className="w-full h-28 overflow-visible" role="img" aria-label="Grafik tren penjualan 7 hari">
+                    <svg viewBox="0 0 420 110" className="w-full h-28 overflow-visible" role="img" aria-label="Grafik penjualan 7 hari">
                       <line x1="0" y1="20" x2="420" y2="20" stroke="#F3F4F6" strokeWidth="1" />
                       <line x1="0" y1="55" x2="420" y2="55" stroke="#F3F4F6" strokeWidth="1" />
                       <line x1="0" y1="90" x2="420" y2="90" stroke="#E5E7EB" strokeWidth="1" />
@@ -458,7 +494,7 @@ export function SellerCenterView({
                       ].map((pt) => (
                         <g key={pt.d}>
                           <circle cx={pt.x} cy={pt.y} r="3.5" fill="#FFFFFF" stroke="#00AA5B" strokeWidth="2" />
-                          <text x={pt.x} y="106" textAnchor="middle" fill="#6B7280" fontSize="10" fontFamily="Plus Jakarta Sans, sans-serif">
+                          <text x={pt.x} y="106" textAnchor="middle" fill="#6B7280" fontSize="10">
                             {pt.d}
                           </text>
                         </g>
@@ -469,40 +505,36 @@ export function SellerCenterView({
 
                 <Card className="p-5 space-y-4">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-stone-950">Performa Toko</h3>
-                    <Badge variant="success">Sangat Baik</Badge>
+                    <h3 className="text-sm font-bold text-[#111827]">Performa Toko</h3>
+                    <Badge variant="success">98 / 100</Badge>
                   </div>
                   <div className="space-y-3 text-xs">
                     {[
-                      { label: "Kecepatan Balas Chat", val: "98%", ok: true },
-                      { label: "Kecepatan Kirim Pesanan", val: "96%", ok: true },
-                      { label: "Rating Ulasan Produk", val: "4.9 / 5.0", ok: true },
-                      { label: "Tingkat Pembatalan", val: "0.4%", ok: true },
+                      { label: "Kecepatan Balas Chat", val: "98%" },
+                      { label: "Kecepatan Kirim", val: "96%" },
+                      { label: "Rating Produk", val: "4.9 / 5.0" },
+                      { label: "Komplain Aktif", val: String(disputedCount) },
                     ].map((m) => (
-                      <div key={m.label} className="flex items-center justify-between border-b border-stone-100 pb-2">
-                        <span className="text-stone-600">{m.label}</span>
-                        <span className="font-bold text-stone-950">{m.val}</span>
+                      <div key={m.label} className="flex items-center justify-between border-b border-[#F3F4F6] pb-2">
+                        <span className="text-[#6B7280]">{m.label}</span>
+                        <span className="font-bold tabular-nums text-[#111827]">{m.val}</span>
                       </div>
                     ))}
-                  </div>
-                  <div className="rounded-xl bg-stone-50 p-3 text-[11px] text-stone-600 flex items-start gap-2">
-                    <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
-                    <span>Official Store aktif dengan {members.length} anggota tim sub-role terkonfigurasi.</span>
                   </div>
                 </Card>
               </div>
             </>
           )}
 
-          {/* 2. PRODUCTS & INVENTORY */}
+          {/* 2. PRODUCTS */}
           {section === "products" && (
             !canCatalogRead ? (
-              renderLocked("Produk & Inventaris", "SELLER_OWNER, SELLER_CATALOG_ADMIN", "shop:catalog:read")
+              renderLocked("Produk", "Owner Toko & Admin Katalog")
             ) : (
               <div className="space-y-4">
                 {!canCatalogWrite && (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-                    Mode <strong>Read-Only</strong> untuk peran <code>{user.active_shop_role}</code>. Perubahan produk, harga, dan stok hanya dapat dilakukan oleh <strong>SELLER_OWNER</strong> atau <strong>SELLER_CATALOG_ADMIN</strong>.
+                  <div className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-4 py-2.5 text-xs text-[#92400E]">
+                    Mode baca saja ({user.active_shop_role}).
                   </div>
                 )}
                 <MitraInventoryTab
@@ -515,15 +547,15 @@ export function SellerCenterView({
             )
           )}
 
-          {/* 3. ORDERS & FULFILLMENT */}
+          {/* 3. ORDERS */}
           {section === "orders" && (
             !canOrdersRead ? (
-              renderLocked("Pesanan & Pengiriman", "SELLER_OWNER, SELLER_WAREHOUSE_ADMIN, SELLER_CHAT_ADMIN (read-only)", "shop:orders:read")
+              renderLocked("Pesanan", "Owner Toko, Admin Gudang, & Admin Chat")
             ) : (
               <div className="space-y-4">
                 {!canOrdersWrite && (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-                    Mode <strong>Read-Only</strong> untuk peran <code>{user.active_shop_role}</code>. Cetak resi &amp; update status pesanan hanya untuk <strong>SELLER_OWNER</strong> dan <strong>SELLER_WAREHOUSE_ADMIN</strong>.
+                  <div className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-4 py-2.5 text-xs text-[#92400E]">
+                    Mode baca saja ({user.active_shop_role}).
                   </div>
                 )}
                 <MitraOrdersTab
@@ -536,15 +568,15 @@ export function SellerCenterView({
             )
           )}
 
-          {/* 4. BUYER CHAT */}
+          {/* 4. CHAT */}
           {section === "chat" && (
             !canChat ? (
-              renderLocked("Chat Pembeli", "SELLER_OWNER & SELLER_CHAT_ADMIN", "shop:chat:write")
+              renderLocked("Chat Pembeli", "Owner Toko & Admin Chat")
             ) : (
               <Card className="grid grid-cols-1 lg:grid-cols-12 overflow-hidden min-h-[420px]">
-                <div className="border-b lg:border-b-0 lg:border-r border-stone-200 lg:col-span-4 divide-y divide-stone-100">
-                  <div className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-stone-600 bg-stone-50">
-                    Kotak Masuk Pembeli ({threads.length})
+                <div className="border-b lg:border-b-0 lg:border-r border-[#E5E7EB] lg:col-span-4 divide-y divide-[#F3F4F6]">
+                  <div className="px-4 py-3 text-xs font-bold text-[#374151] bg-[#F9FAFB]">
+                    Pesan ({threads.length})
                   </div>
                   {threads.map((t) => (
                     <button
@@ -554,24 +586,24 @@ export function SellerCenterView({
                         setActiveThreadId(t.id);
                         setThreads((prev) => prev.map((x) => (x.id === t.id ? { ...x, unread: false } : x)));
                       }}
-                      className={`w-full p-4 text-left transition-colors cursor-pointer ${
-                        activeThread.id === t.id ? "bg-emerald-50/70" : "hover:bg-stone-50"
+                      className={`w-full p-4 text-left transition-colors ${
+                        activeThread.id === t.id ? "bg-[#EBFBF3]/60" : "hover:bg-[#F9FAFB]"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-stone-950">{t.buyerName}</span>
+                        <span className="text-xs font-bold text-[#111827]">{t.buyerName}</span>
                         {t.unread && <Badge variant="success">Baru</Badge>}
                       </div>
-                      <div className="mt-0.5 text-[11px] font-medium text-emerald-700 truncate">{t.productRef}</div>
-                      <p className="mt-1 text-xs text-stone-500 truncate">{t.messages[t.messages.length - 1]?.text}</p>
+                      <div className="mt-0.5 text-[11px] font-medium text-[#008A48] truncate">{t.productRef}</div>
+                      <p className="mt-1 text-xs text-[#6B7280] truncate">{t.messages[t.messages.length - 1]?.text}</p>
                     </button>
                   ))}
                 </div>
 
                 <div className="lg:col-span-8 flex flex-col justify-between">
-                  <div className="border-b border-stone-200 px-5 py-3.5 bg-stone-50/60">
-                    <div className="text-xs font-bold text-stone-950">{activeThread.buyerName}</div>
-                    <div className="text-[11px] text-stone-500">Produk ditanyakan: {activeThread.productRef}</div>
+                  <div className="border-b border-[#E5E7EB] px-5 py-3.5 bg-[#F9FAFB]">
+                    <div className="text-xs font-bold text-[#111827]">{activeThread.buyerName}</div>
+                    <div className="text-[11px] text-[#6B7280]">{activeThread.productRef}</div>
                   </div>
                   <div className="flex-1 p-5 space-y-3 overflow-y-auto max-h-72">
                     {activeThread.messages.map((m, idx) => (
@@ -579,23 +611,23 @@ export function SellerCenterView({
                         <div
                           className={`max-w-md rounded-xl px-3.5 py-2.5 text-xs ${
                             m.from === "seller"
-                              ? "bg-emerald-700 text-white"
-                              : "bg-stone-100 text-stone-800"
+                              ? "bg-[#00AA5B] text-white"
+                              : "bg-[#F3F4F6] text-[#1F2937]"
                           }`}
                         >
                           <p>{m.text}</p>
-                          <span className={`mt-1 block text-[10px] ${m.from === "seller" ? "text-emerald-100" : "text-stone-400"}`}>
+                          <span className={`mt-1 block text-[10px] ${m.from === "seller" ? "text-emerald-50" : "text-[#9CA3AF]"}`}>
                             {m.time}
                           </span>
                         </div>
                       </div>
                     ))}
                   </div>
-                  <form onSubmit={handleSendChat} className="border-t border-stone-200 p-3 flex gap-2">
+                  <form onSubmit={handleSendChat} className="border-t border-[#E5E7EB] p-3 flex gap-2">
                     <Input
                       value={chatDraft}
                       onChange={(e) => setChatDraft(e.target.value)}
-                      placeholder="Tulis balasan ke pembeli..."
+                      placeholder="Tulis pesan..."
                     />
                     <Button type="submit" size="sm">
                       <Send className="h-3.5 w-3.5" />
@@ -607,26 +639,26 @@ export function SellerCenterView({
             )
           )}
 
-          {/* 5. FINANCE & WITHDRAW (OWNER ONLY) */}
+          {/* 5. FINANCE */}
           {section === "finance" && (
             !canWithdraw ? (
-              renderLocked("Keuangan & Tarik Saldo", "SELLER_OWNER", "shop:finance:withdraw")
+              renderLocked("Keuangan & Saldo", "Owner Toko")
             ) : (
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
                 <Card className="p-6 lg:col-span-5 space-y-4">
                   <div>
-                    <span className="text-xs font-semibold text-stone-500">Saldo Penghasilan Siap Tarik</span>
-                    <div className="mt-1 text-2xl font-extrabold tabular-nums text-emerald-800">
+                    <span className="text-xs text-[#6B7280]">Saldo Siap Tarik</span>
+                    <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#008A48]">
                       {formatIDR(withdrawableBalance)}
                     </div>
                   </div>
-                  <form onSubmit={handleWithdrawSubmit} className="space-y-3 border-t border-stone-100 pt-4">
+                  <form onSubmit={handleWithdrawSubmit} className="space-y-3 border-t border-[#F3F4F6] pt-4">
                     <div>
-                      <label className="mb-1 block text-xs font-semibold text-stone-700">Rekening Tujuan</label>
+                      <label className="mb-1 block text-xs font-semibold text-[#374151]">Rekening Tujuan</label>
                       <Input value={withdrawBank} onChange={(e) => setWithdrawBank(e.target.value)} required />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-semibold text-stone-700">Nominal Penarikan (IDR)</label>
+                      <label className="mb-1 block text-xs font-semibold text-[#374151]">Nominal (IDR)</label>
                       <Input
                         type="number"
                         min={50000}
@@ -636,25 +668,23 @@ export function SellerCenterView({
                         required
                       />
                     </div>
-                    <Button type="submit" className="w-full">
-                      Tarik Saldo ke Rekening
-                    </Button>
+                    <Button type="submit" className="w-full">Tarik Saldo</Button>
                   </form>
                 </Card>
 
                 <Card className="lg:col-span-7 overflow-hidden">
-                  <div className="border-b border-stone-200 px-5 py-3.5 text-xs font-bold uppercase tracking-wider text-stone-600">
-                    Riwayat Penarikan Dana (Disbursement)
+                  <div className="border-b border-[#E5E7EB] px-5 py-3.5 text-xs font-bold text-[#374151]">
+                    Riwayat Penarikan
                   </div>
-                  <div className="divide-y divide-stone-100 text-xs">
+                  <div className="divide-y divide-[#F3F4F6] text-xs">
                     {withdrawHistory.map((w) => (
                       <div key={w.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
                         <div>
-                          <div className="font-mono font-bold text-stone-900">{w.id} · {w.bank}</div>
-                          <div className="text-stone-500">{w.date}</div>
+                          <div className="font-mono font-bold text-[#111827]">{w.id} · {w.bank}</div>
+                          <div className="text-[#6B7280]">{w.date}</div>
                         </div>
                         <div className="text-right">
-                          <div className="font-mono font-bold text-stone-950">{formatIDR(w.amount)}</div>
+                          <div className="font-mono font-bold text-[#111827]">{formatIDR(w.amount)}</div>
                           <Badge variant={w.status === "SELESAI" ? "success" : "warning"}>{w.status}</Badge>
                         </div>
                       </div>
@@ -665,20 +695,17 @@ export function SellerCenterView({
             )
           )}
 
-          {/* 6. SHOP TEAM & SUB-ROLES (OWNER ONLY) */}
+          {/* 6. TEAM */}
           {section === "team" && (
             !canManageTeam ? (
-              renderLocked("Tim Toko & Sub-Role", "SELLER_OWNER", "shop:members:manage")
+              renderLocked("Tim Toko", "Owner Toko")
             ) : (
               <div className="space-y-5">
                 <Card className="p-5">
-                  <h2 className="text-sm font-bold text-stone-950 flex items-center gap-2">
-                    <UserPlus className="h-4 w-4 text-emerald-700" />
-                    <span>Undang / Tambah Admin Toko</span>
+                  <h2 className="text-sm font-bold text-[#111827] flex items-center gap-2">
+                    <UserPlus className="h-4 w-4 text-[#00AA5B]" />
+                    <span>Tambah Admin Toko</span>
                   </h2>
-                  <p className="mt-0.5 text-xs text-stone-500">
-                    Delegasikan operasional toko Official Store tanpa membagikan password Owner.
-                  </p>
                   <form onSubmit={handleAddMemberSubmit} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-12">
                     <div className="sm:col-span-6">
                       <Input
@@ -686,19 +713,19 @@ export function SellerCenterView({
                         required
                         value={memberEmail}
                         onChange={(e) => setMemberEmail(e.target.value)}
-                        placeholder="Email akun NusaMart (contoh: buyer@nusamart.id)"
+                        placeholder="Email akun NusaMart"
                       />
                     </div>
                     <div className="sm:col-span-4">
                       <select
                         value={memberRole}
                         onChange={(e) => setMemberRole(e.target.value as ShopRole)}
-                        className="flex min-h-11 sm:min-h-10 w-full rounded-lg border border-stone-300 bg-white px-3 text-xs font-medium text-stone-900"
+                        className="h-10 w-full rounded-lg border border-[#D0D5DD] bg-white px-3 text-xs font-medium text-[#111827]"
                       >
-                        <option value="SELLER_CATALOG_ADMIN">Admin Katalog (SELLER_CATALOG_ADMIN)</option>
-                        <option value="SELLER_WAREHOUSE_ADMIN">Admin Gudang (SELLER_WAREHOUSE_ADMIN)</option>
-                        <option value="SELLER_CHAT_ADMIN">Admin Chat (SELLER_CHAT_ADMIN)</option>
-                        <option value="SELLER_OWNER">Owner Toko (SELLER_OWNER)</option>
+                        <option value="SELLER_CATALOG_ADMIN">Admin Katalog</option>
+                        <option value="SELLER_WAREHOUSE_ADMIN">Admin Gudang</option>
+                        <option value="SELLER_CHAT_ADMIN">Admin Chat</option>
+                        <option value="SELLER_OWNER">Owner Toko</option>
                       </select>
                     </div>
                     <div className="sm:col-span-2">
@@ -710,42 +737,37 @@ export function SellerCenterView({
                 </Card>
 
                 <Card className="overflow-hidden">
-                  <div className="border-b border-stone-200 px-5 py-3.5 text-xs font-bold uppercase tracking-wider text-stone-600">
-                    Daftar Anggota Tim ({members.length})
+                  <div className="border-b border-[#E5E7EB] px-5 py-3.5 text-xs font-bold text-[#374151]">
+                    Anggota Tim ({members.length})
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
-                      <thead className="border-b border-stone-200 bg-stone-50 text-[11px] text-stone-600">
+                      <thead className="border-b border-[#E5E7EB] bg-[#F9FAFB] text-[11px] text-[#6B7280]">
                         <tr>
-                          <th className="px-5 py-2.5">Anggota</th>
-                          <th className="px-5 py-2.5">Sub-Role</th>
-                          <th className="px-5 py-2.5">Izin Utama</th>
-                          <th className="px-5 py-2.5 text-right">Kelola</th>
+                          <th className="px-5 py-2.5">Nama</th>
+                          <th className="px-5 py-2.5">Peran</th>
+                          <th className="px-5 py-2.5 text-right">Hapus</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-stone-100">
+                      <tbody className="divide-y divide-[#F3F4F6]">
                         {members.map((m) => (
                           <tr key={m.id}>
                             <td className="px-5 py-3">
-                              <div className="font-semibold text-stone-950">{m.user_name || m.user_id}</div>
-                              <div className="font-mono text-stone-500">{m.user_email}</div>
+                              <div className="font-semibold text-[#111827]">{m.user_name || m.user_id}</div>
+                              <div className="font-mono text-[#6B7280]">{m.user_email}</div>
                             </td>
                             <td className="px-5 py-3">
                               <select
                                 value={m.role}
                                 disabled={m.user_id === user.id}
                                 onChange={(e) => void onUpdateMemberRole(m.id, e.target.value as ShopRole)}
-                                className="rounded-md border border-stone-300 bg-white px-2.5 py-1 text-xs font-mono disabled:opacity-60"
+                                className="rounded-md border border-[#D0D5DD] bg-white px-2.5 py-1 text-xs font-mono disabled:opacity-60"
                               >
                                 <option value="SELLER_OWNER">SELLER_OWNER</option>
                                 <option value="SELLER_CATALOG_ADMIN">SELLER_CATALOG_ADMIN</option>
                                 <option value="SELLER_WAREHOUSE_ADMIN">SELLER_WAREHOUSE_ADMIN</option>
                                 <option value="SELLER_CHAT_ADMIN">SELLER_CHAT_ADMIN</option>
                               </select>
-                            </td>
-                            <td className="px-5 py-3 text-stone-600">
-                              {(m.permissions ?? []).slice(0, 3).join(", ")}
-                              {(m.permissions?.length ?? 0) > 3 ? ` +${m.permissions.length - 3}` : ""}
                             </td>
                             <td className="px-5 py-3 text-right">
                               <Button
@@ -755,7 +777,7 @@ export function SellerCenterView({
                                 onClick={() => void onRemoveMember(m.id)}
                                 aria-label="Hapus anggota"
                               >
-                                <Trash2 className="h-3.5 w-3.5 text-red-600" />
+                                <Trash2 className="h-3.5 w-3.5 text-[#DC2626]" />
                               </Button>
                             </td>
                           </tr>
@@ -768,35 +790,28 @@ export function SellerCenterView({
             )
           )}
 
-          {/* 7. SHOP SETTINGS (OWNER ONLY) */}
+          {/* 7. SETTINGS */}
           {section === "settings" && (
             !canManageShop ? (
-              renderLocked("Pengaturan Toko", "SELLER_OWNER", "shop:manage")
+              renderLocked("Pengaturan Toko", "Owner Toko")
             ) : (
               <Card className="p-6 space-y-4">
-                <div className="flex items-center justify-between border-b border-stone-100 pb-4">
-                  <div>
-                    <h2 className="text-base font-bold text-stone-950">Informasi &amp; Pengaturan Toko</h2>
-                    <p className="text-xs text-stone-500">Konfigurasi identitas toko &amp; ekspedisi pengiriman.</p>
-                  </div>
-                  <Badge variant="success">OFFICIAL_STORE</Badge>
+                <div className="flex items-center justify-between border-b border-[#F3F4F6] pb-3">
+                  <h2 className="text-base font-bold text-[#111827]">Informasi Toko</h2>
+                  <Badge variant="success">Official Store</Badge>
                 </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-xs">
-                  <div className="rounded-xl border border-stone-200 p-4">
-                    <div className="text-stone-500">Shop ID</div>
-                    <div className="mt-1 font-mono font-bold text-stone-900">{user.active_shop_id}</div>
+                  <div className="rounded-lg border border-[#E5E7EB] p-3.5">
+                    <div className="text-[#6B7280]">Nama Toko</div>
+                    <div className="mt-1 font-bold text-[#111827]">{user.shop_name}</div>
                   </div>
-                  <div className="rounded-xl border border-stone-200 p-4">
-                    <div className="text-stone-500">Nama Toko</div>
-                    <div className="mt-1 font-bold text-stone-900">{user.shop_name}</div>
+                  <div className="rounded-lg border border-[#E5E7EB] p-3.5">
+                    <div className="text-[#6B7280]">Kota Asal</div>
+                    <div className="mt-1 font-bold text-[#111827]">{user.shop_city || "Jakarta Selatan"}</div>
                   </div>
-                  <div className="rounded-xl border border-stone-200 p-4">
-                    <div className="text-stone-500">Kota Asal Pengiriman</div>
-                    <div className="mt-1 font-bold text-stone-900">{user.shop_city || "Jakarta Selatan"}</div>
-                  </div>
-                  <div className="rounded-xl border border-stone-200 p-4">
-                    <div className="text-stone-500">Layanan Kurir Aktif</div>
-                    <div className="mt-1 flex items-center gap-1.5 font-semibold text-emerald-700">
+                  <div className="rounded-lg border border-[#E5E7EB] p-3.5 sm:col-span-2">
+                    <div className="text-[#6B7280]">Kurir Aktif</div>
+                    <div className="mt-1 flex items-center gap-1.5 font-semibold text-[#008A48]">
                       <CheckCircle2 className="h-4 w-4" /> JNE Express, SiCepat BEST, J&amp;T Reguler
                     </div>
                   </div>

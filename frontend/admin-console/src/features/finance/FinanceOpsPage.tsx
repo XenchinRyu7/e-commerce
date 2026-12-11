@@ -17,12 +17,7 @@ export function FinanceOpsPage({ orders, payments, loading }: FinanceOpsPageProp
 
   return (
     <section className="space-y-5">
-      <div>
-        <h1 className="text-lg font-bold tracking-tight text-slate-950">Finance &amp; Settlement Ops</h1>
-        <p className="text-xs text-slate-600">
-          Rekonsiliasi mutasi bank vs ledger escrow, monitoring pencairan dana seller (disbursement), komisi 4%, dan PPN 11%.
-        </p>
-      </div>
+      <h1 className="text-lg font-bold tracking-tight text-[#101828]">Finance &amp; Settlement</h1>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Panel className="p-4">

@@ -19,28 +19,23 @@ export function LogisticsOpsPage({ shipments, orders, loading }: LogisticsOpsPag
 
   return (
     <section className="space-y-5">
-      <div>
-        <h1 className="text-lg font-bold tracking-tight text-slate-950">Logistics &amp; Courier Ops</h1>
-        <p className="text-xs text-slate-600">
-          Pantau performa SLA kurir, tracking resi/AWB, penanganan paket nyangkut/hilang, dan tarif wilayah.
-        </p>
-      </div>
+      <h1 className="text-lg font-bold tracking-tight text-[#101828]">Logistics &amp; Courier</h1>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Panel className="p-4">
-          <div className="text-[11px] font-semibold uppercase text-slate-500">Avg SLA Kurir</div>
+          <div className="text-[11px] font-semibold uppercase text-slate-500">SLA Kurir</div>
           <div className="mt-1 text-2xl font-bold tabular-nums text-teal-800">95.5%</div>
         </Panel>
         <Panel className="p-4">
-          <div className="text-[11px] font-semibold uppercase text-slate-500">Total Resi Aktif</div>
+          <div className="text-[11px] font-semibold uppercase text-slate-500">Resi Aktif</div>
           <div className="mt-1 text-2xl font-bold tabular-nums text-slate-950">{shipments.length}</div>
         </Panel>
         <Panel className="p-4">
-          <div className="text-[11px] font-semibold uppercase text-slate-500">Order Dalam Pengiriman</div>
+          <div className="text-[11px] font-semibold uppercase text-slate-500">Dalam Pengiriman</div>
           <div className="mt-1 text-2xl font-bold tabular-nums text-slate-950">{shippedOrders}</div>
         </Panel>
         <Panel className="p-4">
-          <div className="text-[11px] font-semibold uppercase text-slate-500">Partner Ekspedisi</div>
+          <div className="text-[11px] font-semibold uppercase text-slate-500">Ekspedisi</div>
           <div className="mt-1 text-2xl font-bold tabular-nums text-slate-950">{COURIER_SLA.length}</div>
         </Panel>
       </div>
@@ -52,15 +47,14 @@ export function LogisticsOpsPage({ shipments, orders, loading }: LogisticsOpsPag
               <span className="text-sm font-bold text-slate-950">{c.courier}</span>
               <StatusTag tone={c.status === "HEALTHY" ? "blue" : "amber"}>{c.status}</StatusTag>
             </div>
-            <div className="text-xs text-slate-600">On-Time SLA: <strong className="font-mono text-slate-950">{c.sla}</strong> · ETA: {c.eta}</div>
+            <div className="text-xs text-slate-600">SLA: <strong className="font-mono text-slate-950">{c.sla}</strong> · ETA {c.eta}</div>
           </Panel>
         ))}
       </div>
 
       <Panel className="overflow-hidden">
-        <div className="border-b border-slate-200 px-4 py-3 flex items-center justify-between">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">Daftar Pengiriman &amp; Resi (AWB)</h2>
-          <StatusTag tone="blue">Scope: logistics:read</StatusTag>
+        <div className="border-b border-slate-200 px-4 py-3">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">Daftar Resi</h2>
         </div>
         {loading ? (
           <div className="p-6 text-center text-xs text-slate-500">Memuat data pengiriman...</div>

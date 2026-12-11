@@ -30,10 +30,7 @@ export function OverviewPage({
 
   return (
     <section className="space-y-5">
-      <div>
-        <h1 className="text-lg font-bold tracking-tight text-slate-950">Ringkasan Operasional</h1>
-        <p className="text-xs text-slate-600">Data langsung dari layanan katalog, pesanan, pembayaran, dan IAM internal.</p>
-      </div>
+      <h1 className="text-lg font-bold tracking-tight text-[#101828]">Overview</h1>
 
       {error && (
         <div role="alert" className="rounded-md border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800">
@@ -43,38 +40,34 @@ export function OverviewPage({
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Panel className="p-4">
-          <div className="text-xs font-medium text-slate-600">Listing Katalog</div>
+          <div className="text-xs font-medium text-slate-600">Produk</div>
           <div className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-slate-950">
             {loading ? "..." : products.length}
           </div>
-          <div className="mt-1 text-[11px] text-slate-600">
-            {activeProducts} aktif, {blockedProducts} diblokir
+          <div className="mt-1 text-[11px] text-slate-500">
+            {activeProducts} aktif · {blockedProducts} diblokir
           </div>
         </Panel>
 
         <Panel className="p-4">
-          <div className="text-xs font-medium text-slate-600">Total Pesanan</div>
+          <div className="text-xs font-medium text-slate-600">Pesanan</div>
           <div className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-slate-950">
             {loading ? "..." : orders.length}
           </div>
-          <div className="mt-1 text-[11px] text-slate-600">order-service</div>
         </Panel>
 
         <Panel className="p-4">
-          <div className="text-xs font-medium text-slate-600">Dana Ditahan (Escrow)</div>
+          <div className="text-xs font-medium text-slate-600">Dana Escrow</div>
           <div className="mt-1.5 font-mono text-xl font-bold tabular-nums text-slate-950">
             {loading ? "..." : formatIDR(escrowTotal)}
           </div>
-          <div className="mt-1 text-[11px] text-slate-600">{payments.length} transaksi tercatat</div>
+          <div className="mt-1 text-[11px] text-slate-500">{payments.length} transaksi</div>
         </Panel>
 
         <Panel className="p-4">
-          <div className="text-xs font-medium text-slate-600">Entri Audit Log</div>
+          <div className="text-xs font-medium text-slate-600">Audit Log</div>
           <div className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-slate-950">
-            {isSuperAdmin ? (loading ? "..." : auditLogs.length) : "N/A"}
-          </div>
-          <div className="mt-1 text-[11px] text-slate-600">
-            {isSuperAdmin ? "internal-iam-service" : "Khusus Super Admin"}
+            {isSuperAdmin ? (loading ? "..." : auditLogs.length) : "-"}
           </div>
         </Panel>
       </div>

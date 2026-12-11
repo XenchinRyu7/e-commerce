@@ -42,15 +42,10 @@ export function ModerationPage({ role, products, loading, onModerate }: Moderati
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="text-lg font-bold tracking-tight text-slate-950">Trust & Safety: Moderasi Katalog</h1>
-          <p className="text-xs text-slate-600">
-            Menampilkan seluruh produk (termasuk yang diblokir) melalui GET /internal/v1/products.
-          </p>
-        </div>
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <h1 className="text-lg font-bold tracking-tight text-[#101828]">Moderasi Katalog</h1>
         {!canModerate && (
-          <StatusTag tone="amber">Read-only untuk peran {role}</StatusTag>
+          <StatusTag tone="amber">Read-only ({role})</StatusTag>
         )}
       </div>
 
@@ -58,7 +53,7 @@ export function ModerationPage({ role, products, loading, onModerate }: Moderati
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <div>
             <label htmlFor="mod-search" className="mb-1 block text-xs font-semibold text-slate-700">
-              Cari ID / Nama / Mitra
+              Cari Produk / Toko
             </label>
             <Input
               id="mod-search"
@@ -117,7 +112,7 @@ export function ModerationPage({ role, products, loading, onModerate }: Moderati
                 <tr>
                   <th className="px-4 py-2.5 font-semibold">Product ID</th>
                   <th className="px-4 py-2.5 font-semibold">Nama Produk</th>
-                  <th className="px-4 py-2.5 font-semibold">Mitra</th>
+                  <th className="px-4 py-2.5 font-semibold">Toko</th>
                   <th className="px-4 py-2.5 text-right font-semibold">Harga</th>
                   <th className="px-4 py-2.5 text-right font-semibold">Stok</th>
                   <th className="px-4 py-2.5 font-semibold">Status</th>

@@ -133,15 +133,10 @@ export function GovernancePage({
 
   return (
     <section className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-bold tracking-tight text-slate-950">Dashboard Governance & RBAC</h1>
-          <p className="text-xs text-slate-600">
-            Pengelolaan identitas 7 peran karyawan internal, aktivasi akses, dan matriks kebijakan RBAC (internal-iam-service).
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-lg font-bold tracking-tight text-[#101828]">Governance &amp; RBAC</h1>
         <Button compact onClick={() => setShowAdd((v) => !v)}>
-          {showAdd ? "Tutup Form" : "Tambah Staf Internal"}
+          {showAdd ? "Tutup" : "+ Tambah Staf"}
         </Button>
       </div>
 

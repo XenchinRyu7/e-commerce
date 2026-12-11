@@ -10,12 +10,7 @@ interface AuditLogPageProps {
 export function AuditLogPage({ logs, loading }: AuditLogPageProps) {
   return (
     <section className="space-y-4">
-      <div>
-        <h1 className="text-lg font-bold tracking-tight text-slate-950">Audit Log Internal</h1>
-        <p className="text-xs text-slate-600">
-          Setiap permintaan mutasi yang melewati internal-admin-gateway direkam secara append-only di internal-iam-service.
-        </p>
-      </div>
+      <h1 className="text-lg font-bold tracking-tight text-[#101828]">Audit Log</h1>
 
       <Panel className="overflow-hidden">
         {loading ? (

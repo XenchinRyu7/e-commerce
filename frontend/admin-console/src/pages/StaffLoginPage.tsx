@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Staff } from "../domain/types";
 import { internalApi } from "../services/internalApi";
-import { Button, Input, Panel, StatusTag } from "../components/ui/primitives";
+import { Button, Input, Panel } from "../components/ui/primitives";
 
 interface StaffLoginPageProps {
   onSuccess: (staff: Staff, token: string) => void;
@@ -28,19 +28,15 @@ export function StaffLoginPage({ onSuccess }: StaffLoginPageProps) {
   };
 
   return (
-    <div className="flex min-h-screen flex-col justify-between bg-slate-100 px-4 py-10">
-      <div className="mx-auto flex w-full max-w-lg items-center justify-between text-xs text-slate-600">
-        <span className="font-mono font-semibold text-slate-800">NUSAMART // INTERNAL SSO</span>
-        <StatusTag tone="slate">7 ROLE CONSOLES</StatusTag>
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F8F9FB] px-4 py-10">
+      <div className="mb-6 text-center">
+        <span className="font-mono text-sm font-bold tracking-tight text-[#101828]">NUSAMART OPS</span>
       </div>
 
-      <main className="mx-auto my-8 w-full max-w-lg">
-        <Panel className="p-6 sm:p-8 shadow-xs">
-          <header className="mb-6 border-b border-slate-200 pb-4">
-            <h1 className="text-xl font-bold tracking-tight text-slate-950">Internal Operations SSO</h1>
-            <p className="mt-1 text-xs text-slate-600">
-              Masuk dengan kredensial karyawan internal (internal-iam-service). Sistem otomatis mengarahkan ke console khusus divisi Anda.
-            </p>
+      <main className="w-full max-w-sm">
+        <Panel className="p-6 sm:p-8">
+          <header className="mb-6">
+            <h1 className="text-lg font-bold tracking-tight text-[#101828]">Masuk Internal</h1>
           </header>
 
           {error && (
@@ -52,7 +48,7 @@ export function StaffLoginPage({ onSuccess }: StaffLoginPageProps) {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label htmlFor="staff-email" className="mb-1 block text-xs font-semibold text-slate-700">
-                Email Karyawan
+                Email
               </label>
               <Input
                 id="staff-email"
@@ -61,7 +57,7 @@ export function StaffLoginPage({ onSuccess }: StaffLoginPageProps) {
                 autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="superadmin@ops.nusamart.id"
+                placeholder="nama@ops.nusamart.id"
               />
             </div>
 
@@ -76,20 +72,16 @@ export function StaffLoginPage({ onSuccess }: StaffLoginPageProps) {
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Masukkan password internal"
+                placeholder="Password"
               />
             </div>
 
             <Button type="submit" disabled={loading} className="w-full">
-              {loading ? "Memverifikasi kredensial..." : "Masuk ke Console Divisi"}
+              {loading ? "Memverifikasi..." : "Masuk"}
             </Button>
           </form>
         </Panel>
       </main>
-
-      <footer className="mx-auto w-full max-w-lg text-center text-[11px] text-slate-600">
-        Seluruh tindakan perubahan data dicatat otomatis pada audit log dengan identitas X-Admin-ID.
-      </footer>
     </div>
   );
 }

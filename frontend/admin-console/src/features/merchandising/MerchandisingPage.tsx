@@ -26,36 +26,30 @@ export function MerchandisingPage({ products, shops, loading, onUpdateCategory }
 
   return (
     <section className="space-y-5">
-      <div>
-        <h1 className="text-lg font-bold tracking-tight text-slate-950">Category, Campaign &amp; Merchandising Studio</h1>
-        <p className="text-xs text-slate-600">
-          Kurasi halaman depan (homepage banner), penjadwalan Flash Sale &amp; kampanye promo besar (12.12), serta pengelompokan kategori produk.
-        </p>
-      </div>
+      <h1 className="text-lg font-bold tracking-tight text-[#101828]">Merchandising</h1>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Panel className="p-4">
-          <div className="text-[11px] font-semibold uppercase text-slate-500">Produk di Katalog</div>
+          <div className="text-[11px] font-semibold uppercase text-slate-500">Produk</div>
           <div className="mt-1 text-2xl font-bold tabular-nums text-slate-950">{products.length}</div>
         </Panel>
         <Panel className="p-4">
-          <div className="text-[11px] font-semibold uppercase text-slate-500">Masuk Slot Flash Sale</div>
-          <div className="mt-1 text-2xl font-bold tabular-nums text-purple-800">{flashSaleCount}</div>
+          <div className="text-[11px] font-semibold uppercase text-slate-500">Flash Sale</div>
+          <div className="mt-1 text-2xl font-bold tabular-nums text-indigo-700">{flashSaleCount}</div>
         </Panel>
         <Panel className="p-4">
-          <div className="text-[11px] font-semibold uppercase text-slate-500">Official Store Partner</div>
+          <div className="text-[11px] font-semibold uppercase text-slate-500">Official Store</div>
           <div className="mt-1 text-2xl font-bold tabular-nums text-slate-950">{officialShops}</div>
         </Panel>
         <Panel className="p-4">
-          <div className="text-[11px] font-semibold uppercase text-slate-500">Kampanye Aktif</div>
-          <div className="mt-1 text-2xl font-bold tabular-nums text-emerald-700">12.12 LIVE</div>
+          <div className="text-[11px] font-semibold uppercase text-slate-500">Campaign</div>
+          <div className="mt-1 text-2xl font-bold tabular-nums text-emerald-700">12.12</div>
         </Panel>
       </div>
 
       <Panel className="overflow-hidden">
-        <div className="border-b border-slate-200 px-4 py-3 flex items-center justify-between">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">Kurasi Kategori &amp; Slot Kampanye Produk</h2>
-          <StatusTag tone="blue">Scope: catalog:merchandising</StatusTag>
+        <div className="border-b border-slate-200 px-4 py-3">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">Kategori &amp; Promo Produk</h2>
         </div>
         {loading ? (
           <div className="p-6 text-center text-xs text-slate-500">Memuat katalog merchandising...</div>

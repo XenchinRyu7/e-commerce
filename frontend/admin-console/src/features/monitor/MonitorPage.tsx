@@ -30,15 +30,10 @@ export function MonitorPage({ health, orders, payments, loading, onRefresh }: Mo
 
   return (
     <section className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-bold tracking-tight text-slate-950">Dashboard Monitor Layanan & Transaksi</h1>
-          <p className="text-xs text-slate-600">
-            Probe kesehatan langsung dari GET /internal/v1/system/health ke seluruh microservice DMZ dan Internal.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-lg font-bold tracking-tight text-[#101828]">Status Layanan</h1>
         <Button variant="outline" compact onClick={onRefresh} disabled={loading}>
-          {loading ? "Memeriksa..." : "Jalankan Health Probe"}
+          {loading ? "Memeriksa..." : "Cek Ulang"}
         </Button>
       </div>
 

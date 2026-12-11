@@ -32,11 +32,8 @@ export function OrdersView({
 }: OrdersViewProps) {
   return (
     <section className="space-y-6">
-      <div className="border-b border-stone-200 pb-5">
-        <h1 className="text-2xl font-bold tracking-tight text-stone-950">Pesanan Saya</h1>
-        <p className="mt-1 text-sm text-stone-600">
-          Pantau status pembayaran rekening bersama, nomor resi, dan pengiriman paket Anda.
-        </p>
+      <div className="border-b border-[#E5E7EB] pb-4">
+        <h1 className="text-xl font-bold tracking-tight text-[#111827]">Daftar Transaksi</h1>
       </div>
 
       {loading && (

@@ -63,12 +63,9 @@ export function MitraInventoryTab({ products, onCreate, onUpdate, onDelete }: Mi
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-bold text-stone-950">Manajemen Inventaris SKU</h2>
-          <p className="text-xs text-stone-600">Kelola harga, stok, dan status produk toko Anda.</p>
-        </div>
+        <h2 className="text-sm font-bold text-[#111827]">Daftar Produk ({products.length})</h2>
         <Button size="sm" onClick={() => setShowForm((v) => !v)}>
-          {showForm ? "Tutup Form" : "Tambah Produk Baru"}
+          {showForm ? "Tutup" : "+ Tambah Produk"}
         </Button>
       </div>
 

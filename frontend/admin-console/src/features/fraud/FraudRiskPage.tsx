@@ -25,20 +25,15 @@ export function FraudRiskPage({
 
   return (
     <section className="space-y-5">
-      <div>
-        <h1 className="text-lg font-bold tracking-tight text-slate-950">Fraud &amp; Risk Radar</h1>
-        <p className="text-xs text-slate-600">
-          Pantau transaksi mencurigakan (carding, wash trading, tuyul voucher) dan bekukan akun user atau toko secara instan.
-        </p>
-      </div>
+      <h1 className="text-lg font-bold tracking-tight text-[#101828]">Fraud &amp; Risk</h1>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Panel className="p-4">
-          <div className="text-[11px] font-semibold uppercase text-slate-500">Total Akun Eksternal</div>
+          <div className="text-[11px] font-semibold uppercase text-slate-500">Total Akun</div>
           <div className="mt-1 text-2xl font-bold tabular-nums text-slate-950">{users.length}</div>
         </Panel>
         <Panel className="p-4">
-          <div className="text-[11px] font-semibold uppercase text-slate-500">Akun Dibekukan</div>
+          <div className="text-[11px] font-semibold uppercase text-slate-500">Dibekukan</div>
           <div className="mt-1 text-2xl font-bold tabular-nums text-red-700">{frozenUsers}</div>
         </Panel>
         <Panel className="p-4">
@@ -46,15 +41,14 @@ export function FraudRiskPage({
           <div className="mt-1 text-2xl font-bold tabular-nums text-amber-700">{suspendedShops}</div>
         </Panel>
         <Panel className="p-4">
-          <div className="text-[11px] font-semibold uppercase text-slate-500">Transaksi Bernilai Tinggi</div>
+          <div className="text-[11px] font-semibold uppercase text-slate-500">Transaksi Besar</div>
           <div className="mt-1 text-2xl font-bold tabular-nums text-slate-950">{highValuePayments.length}</div>
         </Panel>
       </div>
 
       <Panel className="overflow-hidden">
-        <div className="border-b border-slate-200 px-4 py-3 flex items-center justify-between">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">Kontrol Pembekuan Akun (Buyer &amp; Seller)</h2>
-          <StatusTag tone="red">Scope: users:freeze</StatusTag>
+        <div className="border-b border-slate-200 px-4 py-3">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">Akun Pengguna</h2>
         </div>
         {loading ? (
           <div className="p-6 text-center text-xs text-slate-500">Memuat daftar akun...</div>

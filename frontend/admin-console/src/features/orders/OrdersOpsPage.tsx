@@ -15,14 +15,9 @@ export function OrdersOpsPage({ role, orders, payments, loading, onOverrideStatu
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="text-lg font-bold tracking-tight text-slate-950">Monitor Pesanan & Intervensi Resolusi</h1>
-          <p className="text-xs text-slate-600">
-            Data lintas-pengguna dari GET /internal/v1/orders dan GET /internal/v1/payments.
-          </p>
-        </div>
-        {!canIntervene && <StatusTag tone="amber">Read-only untuk peran {role}</StatusTag>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-lg font-bold tracking-tight text-[#101828]">Resolusi &amp; Pesanan</h1>
+        {!canIntervene && <StatusTag tone="amber">Read-only ({role})</StatusTag>}
       </div>
 
       <Panel className="overflow-hidden">

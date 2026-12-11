@@ -54,34 +54,32 @@ export function CatalogView({
 
   return (
     <section className="space-y-8">
-      {/* Editorial Photography Hero Banner — zero gradients, zero biscuit pills */}
       <div className="relative overflow-hidden rounded-2xl border border-[#E5E7EB] bg-[#F1F0EC]">
         <div className="grid grid-cols-1 lg:grid-cols-12 items-center">
-          <div className="p-6 sm:p-10 lg:col-span-5 space-y-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#008A48]">
-              Nusantara Tech Official
+          <div className="p-6 sm:p-10 lg:col-span-5 space-y-3">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#008A48]">
+              Official Store
             </p>
             <h1 className="text-2xl sm:text-3xl font-extrabold leading-[1.15] text-[#111827]">
-              Perangkat kerja yang rapi, awet, dan siap kirim hari ini.
+              Nusantara Tech
             </h1>
-            <p className="text-sm leading-relaxed text-[#4B5563]">
-              Semua pembelian dilindungi rekening bersama otomatis hingga paket Anda terima dalam kondisi baik.
+            <p className="text-sm text-[#4B5563]">
+              Keyboard, charger GaN, dan perlengkapan meja kerja.
             </p>
-            <div className="pt-1 flex flex-wrap items-center gap-3">
+            <div className="pt-2">
               <a
                 href="#katalog"
                 className="inline-flex h-10 items-center justify-center rounded-lg bg-[#00AA5B] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#00924E]"
               >
-                Lihat Koleksi
+                Belanja Sekarang
               </a>
-              <span className="text-xs text-[#6B7280]">Pengiriman dari Jakarta Selatan · Garansi resmi</span>
             </div>
           </div>
 
-          <div className="lg:col-span-7 h-56 sm:h-72 lg:h-80 overflow-hidden bg-[#E7E5DF]">
+          <div className="lg:col-span-7 h-56 sm:h-72 lg:h-76 overflow-hidden bg-[#E7E5DF]">
             <img
               src="/images/hero-workspace.jpg"
-              alt="Setup meja kerja minimalis dengan keyboard mekanikal aluminum, charger GaN, dan desk mat"
+              alt="Setup meja kerja minimalis"
               className="h-full w-full object-cover object-center"
             />
           </div>

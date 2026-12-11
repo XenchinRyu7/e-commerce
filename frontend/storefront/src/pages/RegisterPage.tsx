@@ -40,10 +40,7 @@ export function RegisterPage({ onSuccess }: RegisterPageProps) {
   };
 
   return (
-    <AuthShell
-      title="Daftar akun NusaMart"
-      subtitle="Akun baru dimulai sebagai Customer. Anda dapat membuka toko dan naik status ke Mitra setelah masuk."
-    >
+    <AuthShell title="Daftar Akun">
       {error && (
         <div role="alert" className="mb-4 rounded-lg border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800">
           {error}
