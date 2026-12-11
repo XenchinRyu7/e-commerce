@@ -1,15 +1,29 @@
 import { useCallback, useEffect, useState } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
-import type { AuditEntry, Order, Payment, Product, ServiceHealth, Staff } from "./domain/types";
+import type {
+  AuditEntry,
+  ExternalUser,
+  Order,
+  Payment,
+  Product,
+  ServiceHealth,
+  Shipment,
+  Shop,
+  Staff,
+} from "./domain/types";
 import { internalApi } from "./services/internalApi";
 import { StaffLoginPage } from "./pages/StaffLoginPage";
-import { ConsoleShell } from "./components/layout/ConsoleShell";
+import { ConsoleShell, ROLE_HOME_ROUTE } from "./components/layout/ConsoleShell";
 import { OverviewPage } from "./features/overview/OverviewPage";
 import { MonitorPage } from "./features/monitor/MonitorPage";
 import { ModerationPage } from "./features/moderation/ModerationPage";
 import { OrdersOpsPage } from "./features/orders/OrdersOpsPage";
 import { GovernancePage } from "./features/governance/GovernancePage";
 import { AuditLogPage } from "./features/audit/AuditLogPage";
+import { FraudRiskPage } from "./features/fraud/FraudRiskPage";
+import { FinanceOpsPage } from "./features/finance/FinanceOpsPage";
+import { MerchandisingPage } from "./features/merchandising/MerchandisingPage";
+import { LogisticsOpsPage } from "./features/logistics/LogisticsOpsPage";
 
 const STAFF_SESSION_KEY = "nusamart_internal_session_v1";
 
@@ -21,6 +35,9 @@ export function App() {
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
+  const [shipments, setShipments] = useState<Shipment[]>([]);
+  const [users, setUsers] = useState<ExternalUser[]>([]);
+  const [shops, setShops] = useState<Shop[]>([]);
   const [staffList, setStaffList] = useState<Staff[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
   const [health, setHealth] = useState<ServiceHealth[]>([]);
@@ -48,16 +65,28 @@ export function App() {
         role === "LOGISTICS_OPS";
       const canReadPayments =
         role === "SUPER_ADMIN" || role === "FINANCE_OPS" || role === "CS_AGENT" || role === "FRAUD_RISK";
+      const canReadShipments =
+        role === "SUPER_ADMIN" || role === "LOGISTICS_OPS" || role === "CS_AGENT";
+      const canReadUsers =
+        role === "SUPER_ADMIN" || role === "FRAUD_RISK" || role === "CS_AGENT" || role === "TRUST_SAFETY";
+      const canReadShops =
+        role === "SUPER_ADMIN" || role === "TRUST_SAFETY" || role === "FRAUD_RISK" || role === "CATEGORY_MERCH";
 
-      const [prods, ords, pays, sysHealth] = await Promise.all([
+      const [prods, ords, pays, ships, usrs, shps, sysHealth] = await Promise.all([
         canReadProducts ? internalApi.listProducts(jwt) : Promise.resolve([]),
         canReadOrders ? internalApi.listOrders(jwt) : Promise.resolve([]),
         canReadPayments ? internalApi.listPayments(jwt) : Promise.resolve([]),
+        canReadShipments ? internalApi.listShipments(jwt) : Promise.resolve([]),
+        canReadUsers ? internalApi.listUsers(jwt) : Promise.resolve([]),
+        canReadShops ? internalApi.listShops(jwt) : Promise.resolve([]),
         internalApi.systemHealth(jwt),
       ]);
       setProducts(prods);
       setOrders(ords);
       setPayments(pays);
+      setShipments(ships);
+      setUsers(usrs);
+      setShops(shps);
       setHealth(sysHealth);
 
       if (role === "SUPER_ADMIN") {
@@ -96,6 +125,7 @@ export function App() {
     setToken(jwt);
     localStorage.setItem(STAFF_SESSION_KEY, JSON.stringify({ staff: s, token: jwt }));
     void loadData(jwt, s.role);
+    navigate(ROLE_HOME_ROUTE[s.role] ?? "/", { replace: true });
   };
 
   const handleLogout = () => {
@@ -106,12 +136,13 @@ export function App() {
   };
 
   const isAuthed = Boolean(staff && token);
+  const homeRoute = staff ? ROLE_HOME_ROUTE[staff.role] : "/";
 
   return (
     <Routes>
       <Route
         path="/login"
-        element={isAuthed ? <Navigate to="/" replace /> : <StaffLoginPage onSuccess={handleLogin} />}
+        element={isAuthed ? <Navigate to={homeRoute} replace /> : <StaffLoginPage onSuccess={handleLogin} />}
       />
       <Route
         path="/*"
@@ -143,15 +174,19 @@ export function App() {
                 <Route
                   path="/"
                   element={
-                    <OverviewPage
-                      products={products}
-                      orders={orders}
-                      payments={payments}
-                      auditLogs={auditLogs}
-                      isSuperAdmin={staff!.role === "SUPER_ADMIN"}
-                      loading={loading}
-                      error={error}
-                    />
+                    staff!.role === "SUPER_ADMIN" ? (
+                      <OverviewPage
+                        products={products}
+                        orders={orders}
+                        payments={payments}
+                        auditLogs={auditLogs}
+                        isSuperAdmin={true}
+                        loading={loading}
+                        error={error}
+                      />
+                    ) : (
+                      <Navigate to={homeRoute} replace />
+                    )
                   }
                 />
                 <Route
@@ -166,45 +201,113 @@ export function App() {
                     />
                   }
                 />
-                <Route
-                  path="/moderation"
-                  element={
-                    <ModerationPage
-                      role={staff!.role}
-                      products={products}
-                      loading={loading}
-                      onModerate={async (productId, status, reason) => {
-                        try {
-                          await internalApi.moderateProduct(token, productId, status, reason);
-                          await loadData(token, staff!.role);
-                          showNotice("ok", `Produk ${productId} diubah ke ${status}. Tercatat di audit log.`);
-                        } catch (err) {
-                          showNotice("err", (err as Error).message);
-                        }
-                      }}
-                    />
-                  }
-                />
-                <Route
-                  path="/orders"
-                  element={
-                    <OrdersOpsPage
-                      role={staff!.role}
-                      orders={orders}
-                      payments={payments}
-                      loading={loading}
-                      onOverrideStatus={async (orderId, nextStatus) => {
-                        try {
-                          await internalApi.overrideOrderStatus(token, orderId, nextStatus);
-                          await loadData(token, staff!.role);
-                          showNotice("ok", `Pesanan ${orderId} diubah ke ${nextStatus} dan dicatat di audit log.`);
-                        } catch (err) {
-                          showNotice("err", (err as Error).message);
-                        }
-                      }}
-                    />
-                  }
-                />
+                {(staff!.role === "SUPER_ADMIN" || staff!.role === "TRUST_SAFETY") && (
+                  <Route
+                    path="/moderation"
+                    element={
+                      <ModerationPage
+                        role={staff!.role}
+                        products={products}
+                        loading={loading}
+                        onModerate={async (productId, status, reason) => {
+                          try {
+                            await internalApi.moderateProduct(token, productId, status, reason);
+                            await loadData(token, staff!.role);
+                            showNotice("ok", `Produk ${productId} diubah ke ${status}. Tercatat di audit log.`);
+                          } catch (err) {
+                            showNotice("err", (err as Error).message);
+                          }
+                        }}
+                      />
+                    }
+                  />
+                )}
+                {(staff!.role === "SUPER_ADMIN" || staff!.role === "CS_AGENT") && (
+                  <Route
+                    path="/orders"
+                    element={
+                      <OrdersOpsPage
+                        role={staff!.role}
+                        orders={orders}
+                        payments={payments}
+                        loading={loading}
+                        onOverrideStatus={async (orderId, nextStatus) => {
+                          try {
+                            await internalApi.overrideOrderStatus(token, orderId, nextStatus);
+                            await loadData(token, staff!.role);
+                            showNotice("ok", `Pesanan ${orderId} diubah ke ${nextStatus} dan dicatat di audit log.`);
+                          } catch (err) {
+                            showNotice("err", (err as Error).message);
+                          }
+                        }}
+                      />
+                    }
+                  />
+                )}
+                {(staff!.role === "SUPER_ADMIN" || staff!.role === "FRAUD_RISK") && (
+                  <Route
+                    path="/fraud"
+                    element={
+                      <FraudRiskPage
+                        users={users}
+                        shops={shops}
+                        payments={payments}
+                        loading={loading}
+                        onToggleUserStatus={async (userId, nextStatus) => {
+                          try {
+                            await internalApi.setUserStatus(token, userId, nextStatus);
+                            await loadData(token, staff!.role);
+                            showNotice("ok", `Akun ${userId} diubah ke ${nextStatus}.`);
+                          } catch (err) {
+                            showNotice("err", (err as Error).message);
+                          }
+                        }}
+                        onToggleShopActive={async (shopId, active) => {
+                          try {
+                            await internalApi.setShopActive(token, shopId, active);
+                            await loadData(token, staff!.role);
+                            showNotice("ok", `Toko ${shopId} diubah ke ${active ? "ACTIVE" : "SUSPENDED"}.`);
+                          } catch (err) {
+                            showNotice("err", (err as Error).message);
+                          }
+                        }}
+                      />
+                    }
+                  />
+                )}
+                {(staff!.role === "SUPER_ADMIN" || staff!.role === "FINANCE_OPS") && (
+                  <Route
+                    path="/finance"
+                    element={<FinanceOpsPage orders={orders} payments={payments} loading={loading} />}
+                  />
+                )}
+                {(staff!.role === "SUPER_ADMIN" || staff!.role === "CATEGORY_MERCH") && (
+                  <Route
+                    path="/merchandising"
+                    element={
+                      <MerchandisingPage
+                        products={products}
+                        shops={shops}
+                        loading={loading}
+                        onUpdateCategory={async (productId, category) => {
+                          try {
+                            await internalApi.updateProductCategory(token, productId, category);
+                            await loadData(token, staff!.role);
+                            showNotice("ok", `Kategori ${productId} diperbarui menjadi "${category}".`);
+                          } catch (err) {
+                            showNotice("err", (err as Error).message);
+                          }
+                        }}
+                      />
+                    }
+                  />
+                )}
+                {(staff!.role === "SUPER_ADMIN" || staff!.role === "LOGISTICS_OPS") && (
+                  <Route
+                    path="/logistics"
+                    element={<LogisticsOpsPage shipments={shipments} orders={orders} loading={loading} />}
+                  />
+                )}
                 {staff!.role === "SUPER_ADMIN" && (
                   <>
                     <Route
@@ -238,7 +341,7 @@ export function App() {
                     <Route path="/audit" element={<AuditLogPage logs={auditLogs} loading={loading} />} />
                   </>
                 )}
-                <Route path="*" element={<Navigate to="/" replace />} />
+                <Route path="*" element={<Navigate to={homeRoute} replace />} />
               </Routes>
             </ConsoleShell>
           )
