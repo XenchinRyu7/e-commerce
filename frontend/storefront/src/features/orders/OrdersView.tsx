@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { AlertTriangle, BadgeCheck, Star, Truck } from "lucide-react";
 import type { Order, Payment, Shipment } from "../../domain/types";
 import { formatIDR } from "../../utils/format";
@@ -173,13 +174,20 @@ export function OrdersView({
                 <div className="p-4 space-y-3">
                   <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                     <div className="flex items-start gap-3">
-                      <img
-                        src={imgSrc}
-                        alt={o.product_name}
-                        className="h-14 w-14 shrink-0 rounded-md border border-[#E5E7EB] object-cover bg-[#F4F5F7]"
-                      />
+                      <Link to={`/product/${o.product_id}`} className="shrink-0">
+                        <img
+                          src={imgSrc}
+                          alt={o.product_name}
+                          className="h-14 w-14 rounded-md border border-[#E5E7EB] object-cover bg-[#F4F5F7]"
+                        />
+                      </Link>
                       <div className="space-y-1">
-                        <h2 className="text-sm font-semibold text-[#111827]">{o.product_name}</h2>
+                        <Link
+                          to={`/product/${o.product_id}`}
+                          className="block text-sm font-semibold text-[#111827] hover:text-[#008A48]"
+                        >
+                          {o.product_name}
+                        </Link>
                         <div className="text-xs text-[#6B7280] tabular-nums">
                           {o.quantity} barang · Subtotal {formatIDR(o.total_price_idr)}
                         </div>

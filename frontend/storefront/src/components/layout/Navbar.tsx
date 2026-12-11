@@ -1,40 +1,57 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   Bell,
   Heart,
   LogOut,
   MapPin,
-  Package,
+  ReceiptText,
   Search,
   ShoppingCart,
   Store,
   User as UserIcon,
 } from "lucide-react";
-import type { User } from "../../domain/types";
+import type { Order, User } from "../../domain/types";
 
 interface NavbarProps {
   user: User;
+  displayName: string;
+  primaryCity: string;
   search: string;
   cartCount: number;
-  orderCount: number;
+  orders: Order[];
   wishlistCount: number;
+  profileIncompleteCount: number;
   onSearchChange: (val: string) => void;
   onOpenCart: () => void;
   onLogout: () => void;
 }
 
+const ORDER_STATUS_TEXT: Record<Order["status"], string> = {
+  PENDING_PAYMENT: "Menunggu pembayaran",
+  PROCESSING: "Sedang diproses penjual",
+  SHIPPED: "Sedang dikirim",
+  DELIVERED: "Pesanan tiba",
+  COMPLETED: "Pesanan selesai",
+  CANCELLED: "Pesanan dibatalkan",
+  DISPUTED: "Dalam peninjauan komplain",
+};
+
 export function Navbar({
   user,
+  displayName,
+  primaryCity,
   search,
   cartCount,
-  orderCount,
+  orders,
   wishlistCount,
+  profileIncompleteCount,
   onSearchChange,
   onOpenCart,
   onLogout,
 }: NavbarProps) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -50,29 +67,43 @@ export function Navbar({
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
-  const initials = user.name
+  const initials = (displayName || user.name)
     .split(" ")
     .slice(0, 2)
     .map((s) => s[0]?.toUpperCase() ?? "")
     .join("");
 
   const isSeller = user.role === "SELLER";
+  const activeOrders = orders.filter((o) => o.status !== "COMPLETED" && o.status !== "CANCELLED");
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (location.pathname !== "/") {
+      navigate("/");
+    }
+  };
 
   return (
     <header className="sticky top-0 z-30 border-b border-[#E5E7EB] bg-white" ref={menuRef}>
-      {/* Slim top bar */}
-      <div className="bg-[#F4F5F7] text-[11px] text-[#4B5563]">
+      {/* Slim address & seller shortcut strip */}
+      <div className="border-b border-[#F3F4F6] bg-[#F9FAFB] text-[11px] text-[#4B5563]">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-1.5 sm:px-6">
-          <div className="flex items-center gap-1.5 truncate">
-            <MapPin aria-hidden="true" className="h-3.5 w-3.5 text-[#00AA5B] shrink-0" />
-            <span>
-              Dikirim ke <strong className="font-semibold text-[#111827]">Jakarta Selatan</strong>
-            </span>
-          </div>
-          <div className="flex items-center gap-4 shrink-0">
-            <Link to="/orders" className="hover:text-[#00AA5B] transition-colors">
-              Transaksi
-            </Link>
+          <Link
+            to="/profile?section=addresses"
+            className="flex min-w-0 items-center gap-1.5 hover:text-[#111827] transition-colors"
+          >
+            <MapPin aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#00AA5B]" />
+            {primaryCity ? (
+              <span className="truncate">
+                Dikirim ke <strong className="font-semibold text-[#111827]">{primaryCity}</strong>
+              </span>
+            ) : (
+              <span className="truncate text-[#6B7280]">
+                Tambah alamat pengiriman
+              </span>
+            )}
+          </Link>
+          <div className="flex shrink-0 items-center gap-4">
             {isSeller && (
               <Link to="/seller" className="font-semibold text-[#008A48] hover:underline">
                 Seller Center
@@ -82,14 +113,14 @@ export function Navbar({
         </div>
       </div>
 
-      {/* Main Header Row */}
+      {/* Main Header Row — NO secondary tab strip */}
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <NavLink to="/" className="shrink-0 text-xl font-extrabold tracking-tight text-[#00AA5B]">
           nusamart
         </NavLink>
 
         {/* Search Bar */}
-        <div className="order-3 relative w-full md:order-2 md:max-w-xl md:flex-1">
+        <form onSubmit={handleSearchSubmit} className="order-3 relative w-full md:order-2 md:max-w-xl md:flex-1">
           <label htmlFor="catalog-search" className="sr-only">
             Cari produk
           </label>
@@ -97,19 +128,30 @@ export function Navbar({
           <input
             id="catalog-search"
             value={search}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Cari produk..."
+            onChange={(e) => {
+              onSearchChange(e.target.value);
+              if (location.pathname !== "/" && e.target.value.trim().length > 0) {
+                navigate("/");
+              }
+            }}
+            placeholder="Cari produk di NusaMart..."
             className="h-9 w-full rounded-lg border border-[#D0D5DD] bg-white pl-10 pr-4 text-sm text-[#111827] placeholder:text-[#98A2B3] transition-colors focus:border-[#00AA5B] focus:outline-none"
           />
-        </div>
+        </form>
 
-        {/* Right Icons + Circular Profile Avatar */}
-        <div className="order-2 flex items-center gap-1.5 md:order-3">
-          <button
-            type="button"
-            onClick={() => navigate("/profile?tab=wishlist")}
-            aria-label={`Wishlist (${wishlistCount})`}
-            className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#4B5563] hover:bg-[#F3F4F6] hover:text-[#111827]"
+        {/* Right Action Icons: Favorit, Notif, Cart, Transaksi | Profile Dropdown */}
+        <div className="order-2 flex items-center gap-1 md:order-3">
+          <NavLink
+            to="/wishlist"
+            aria-label={`Favorit (${wishlistCount})`}
+            title="Favorit"
+            className={({ isActive }) =>
+              `relative flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+                isActive
+                  ? "bg-[#FEF2F2] text-[#E11D48]"
+                  : "text-[#4B5563] hover:bg-[#F3F4F6] hover:text-[#111827]"
+              }`
+            }
           >
             <Heart className="h-[18px] w-[18px]" />
             {wishlistCount > 0 && (
@@ -117,7 +159,7 @@ export function Navbar({
                 {wishlistCount}
               </span>
             )}
-          </button>
+          </NavLink>
 
           <div className="relative">
             <button
@@ -127,19 +169,61 @@ export function Navbar({
                 setProfileOpen(false);
               }}
               aria-label="Notifikasi"
-              className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#4B5563] hover:bg-[#F3F4F6] hover:text-[#111827]"
+              title="Notifikasi"
+              className={`relative flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+                notifOpen
+                  ? "bg-[#F3F4F6] text-[#111827]"
+                  : "text-[#4B5563] hover:bg-[#F3F4F6] hover:text-[#111827]"
+              }`}
             >
               <Bell className="h-[18px] w-[18px]" />
-              {orderCount > 0 && <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[#00AA5B]" />}
+              {activeOrders.length > 0 && (
+                <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[#00AA5B]" />
+              )}
             </button>
+
             {notifOpen && (
-              <div className="absolute right-0 mt-2 w-64 rounded-xl border border-[#E5E7EB] bg-white p-3 shadow-lg z-40">
-                <div className="mb-2 border-b border-[#F3F4F6] pb-2 text-xs font-bold text-[#111827]">
-                  Notifikasi
+              <div className="absolute right-0 mt-2 w-80 rounded-xl border border-[#E5E7EB] bg-white shadow-xl z-40 overflow-hidden">
+                <div className="flex items-center justify-between border-b border-[#F3F4F6] px-4 py-2.5">
+                  <span className="text-xs font-bold text-[#111827]">Notifikasi</span>
+                  {orders.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotifOpen(false);
+                        navigate("/orders");
+                      }}
+                      className="text-[11px] font-semibold text-[#008A48] hover:underline"
+                    >
+                      Lihat transaksi
+                    </button>
+                  )}
                 </div>
-                <p className="text-xs text-[#6B7280]">
-                  {orderCount > 0 ? `${orderCount} transaksi tercatat di akun Anda.` : "Belum ada notifikasi baru."}
-                </p>
+                {orders.length === 0 ? (
+                  <p className="px-4 py-6 text-center text-xs text-[#6B7280]">Belum ada notifikasi.</p>
+                ) : (
+                  <ul className="max-h-72 divide-y divide-[#F3F4F6] overflow-y-auto">
+                    {orders.slice(0, 5).map((o) => (
+                      <li key={o.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNotifOpen(false);
+                            navigate("/orders");
+                          }}
+                          className="flex w-full flex-col gap-0.5 px-4 py-2.5 text-left hover:bg-[#F9FAFB]"
+                        >
+                          <span className="text-xs font-semibold text-[#111827]">
+                            {ORDER_STATUS_TEXT[o.status] ?? o.status}
+                          </span>
+                          <span className="truncate text-[11px] text-[#6B7280]">
+                            {o.product_name} · {o.id}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             )}
           </div>
@@ -148,7 +232,8 @@ export function Navbar({
             type="button"
             onClick={onOpenCart}
             aria-label={`Keranjang (${cartCount})`}
-            className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#4B5563] hover:bg-[#F3F4F6] hover:text-[#111827]"
+            title="Keranjang"
+            className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#4B5563] transition-colors hover:bg-[#F3F4F6] hover:text-[#111827]"
           >
             <ShoppingCart className="h-[18px] w-[18px]" />
             {cartCount > 0 && (
@@ -158,9 +243,30 @@ export function Navbar({
             )}
           </button>
 
-          <span className="h-5 w-px bg-[#E5E7EB] mx-1" aria-hidden="true" />
+          <NavLink
+            to="/orders"
+            aria-label={`Transaksi (${orders.length})`}
+            title="Daftar Transaksi"
+            className={({ isActive }) =>
+              `relative flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors ${
+                isActive
+                  ? "bg-[#EBFBF3] text-[#008A48]"
+                  : "text-[#4B5563] hover:bg-[#F3F4F6] hover:text-[#111827]"
+              }`
+            }
+          >
+            <ReceiptText className="h-[18px] w-[18px]" />
+            <span className="hidden lg:inline">Transaksi</span>
+            {activeOrders.length > 0 && (
+              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[#111827] px-1 text-[10px] font-bold text-white">
+                {activeOrders.length}
+              </span>
+            )}
+          </NavLink>
 
-          {/* Clean Circular Profile Avatar */}
+          <span className="mx-1.5 h-5 w-px bg-[#E5E7EB]" aria-hidden="true" />
+
+          {/* Circular Profile Avatar Dropdown (Transaksi & Wishlist already in Navbar) */}
           <div className="relative">
             <button
               type="button"
@@ -169,49 +275,51 @@ export function Navbar({
                 setNotifOpen(false);
               }}
               aria-label="Menu profil"
-              title={user.name}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-[#111827] text-xs font-bold text-white ring-2 ring-transparent transition-all hover:ring-[#00AA5B]/40"
+              title={displayName || user.name}
+              className="relative flex h-9 w-9 items-center justify-center rounded-full bg-[#111827] text-xs font-bold text-white ring-2 ring-transparent transition-all hover:ring-[#00AA5B]/40"
             >
               {initials || "U"}
+              {profileIncompleteCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#F59E0B]" />
+              )}
             </button>
 
             {profileOpen && (
               <div className="absolute right-0 mt-2 w-60 rounded-xl border border-[#E5E7EB] bg-white py-1.5 shadow-xl z-40">
                 <div className="border-b border-[#F3F4F6] px-4 py-2.5">
-                  <div className="text-xs font-bold text-[#111827] truncate">{user.name}</div>
-                  <div className="text-[11px] text-[#6B7280] truncate">{user.email}</div>
+                  <div className="truncate text-xs font-bold text-[#111827]">{displayName || user.name}</div>
+                  <div className="truncate text-[11px] text-[#6B7280]">{user.email}</div>
                 </div>
 
                 <div className="py-1 text-xs">
                   <button
                     type="button"
-                    onClick={() => { setProfileOpen(false); navigate("/profile"); }}
+                    onClick={() => {
+                      setProfileOpen(false);
+                      navigate("/profile");
+                    }}
+                    className="flex w-full items-center justify-between px-4 py-2 text-[#374151] hover:bg-[#F9FAFB]"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <UserIcon className="h-4 w-4 text-[#6B7280]" />
+                      <span>Profil Saya</span>
+                    </span>
+                    {profileIncompleteCount > 0 && (
+                      <span className="rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-semibold text-[#B45309]">
+                        Lengkapi
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileOpen(false);
+                      navigate("/profile?section=addresses");
+                    }}
                     className="flex w-full items-center gap-2.5 px-4 py-2 text-[#374151] hover:bg-[#F9FAFB]"
                   >
-                    <UserIcon className="h-4 w-4 text-[#6B7280]" />
-                    <span>Profil Saya</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setProfileOpen(false); navigate("/orders"); }}
-                    className="flex w-full items-center justify-between px-4 py-2 text-[#374151] hover:bg-[#F9FAFB]"
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <Package className="h-4 w-4 text-[#6B7280]" />
-                      <span>Transaksi</span>
-                    </span>
-                    {orderCount > 0 && <span className="font-semibold text-[#008A48]">{orderCount}</span>}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setProfileOpen(false); navigate("/profile?tab=wishlist"); }}
-                    className="flex w-full items-center justify-between px-4 py-2 text-[#374151] hover:bg-[#F9FAFB]"
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <Heart className="h-4 w-4 text-[#6B7280]" />
-                      <span>Wishlist</span>
-                    </span>
-                    {wishlistCount > 0 && <span className="font-semibold text-[#374151]">{wishlistCount}</span>}
+                    <MapPin className="h-4 w-4 text-[#6B7280]" />
+                    <span>Daftar Alamat</span>
                   </button>
                 </div>
 
@@ -219,7 +327,10 @@ export function Navbar({
                   {isSeller ? (
                     <button
                       type="button"
-                      onClick={() => { setProfileOpen(false); navigate("/seller"); }}
+                      onClick={() => {
+                        setProfileOpen(false);
+                        navigate("/seller");
+                      }}
                       className="flex w-full items-center gap-2.5 px-4 py-2 font-semibold text-[#008A48] hover:bg-[#EBFBF3]"
                     >
                       <Store className="h-4 w-4" />
@@ -228,7 +339,10 @@ export function Navbar({
                   ) : (
                     <button
                       type="button"
-                      onClick={() => { setProfileOpen(false); navigate("/open-shop"); }}
+                      onClick={() => {
+                        setProfileOpen(false);
+                        navigate("/open-shop");
+                      }}
                       className="flex w-full items-center gap-2.5 px-4 py-2 text-[#374151] hover:bg-[#F9FAFB]"
                     >
                       <Store className="h-4 w-4 text-[#00AA5B]" />
@@ -240,7 +354,10 @@ export function Navbar({
                 <div className="border-t border-[#F3F4F6] pt-1 text-xs">
                   <button
                     type="button"
-                    onClick={() => { setProfileOpen(false); onLogout(); }}
+                    onClick={() => {
+                      setProfileOpen(false);
+                      onLogout();
+                    }}
                     className="flex w-full items-center gap-2.5 px-4 py-2 text-[#B91C1C] hover:bg-[#FEF2F2]"
                   >
                     <LogOut className="h-4 w-4" />
@@ -252,32 +369,6 @@ export function Navbar({
           </div>
         </div>
       </div>
-
-      {/* Minimal Secondary Nav */}
-      <nav aria-label="Navigasi utama" className="border-t border-[#F3F4F6] bg-white">
-        <div className="mx-auto flex max-w-6xl items-center gap-5 px-4 sm:px-6 overflow-x-auto">
-          {[
-            { to: "/", label: "Beranda", end: true },
-            { to: "/orders", label: `Transaksi (${orderCount})`, end: false },
-            { to: "/profile", label: "Profil", end: false },
-          ].map(({ to, label, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              className={({ isActive }) =>
-                `inline-flex h-10 items-center border-b-2 text-xs font-semibold whitespace-nowrap transition-colors ${
-                  isActive
-                    ? "border-[#00AA5B] text-[#008A48]"
-                    : "border-transparent text-[#6B7280] hover:text-[#111827]"
-                }`
-              }
-            >
-              {label}
-            </NavLink>
-          ))}
-        </div>
-      </nav>
     </header>
   );
 }

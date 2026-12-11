@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { BadgeCheck, Check, Heart, Plus, Star, Ticket } from "lucide-react";
 import type { Product } from "../../domain/types";
 import { formatIDR } from "../../utils/format";
@@ -42,7 +43,6 @@ interface CatalogViewProps {
   claimedVouchers: string[];
   onToggleWishlist: (productId: string) => void;
   onClaimVoucher: (code: string) => void;
-  onSelectProduct: (product: Product) => void;
   onRetry: () => void;
   onAddToCart: (product: Product) => void;
 }
@@ -65,10 +65,10 @@ export function CatalogView({
   claimedVouchers,
   onToggleWishlist,
   onClaimVoucher,
-  onSelectProduct,
   onRetry,
   onAddToCart,
 }: CatalogViewProps) {
+  const navigate = useNavigate();
   const [selectedCategory, setSelectedCategory] = useState("Semua");
   const [sortBy, setSortBy] = useState<"featured" | "price_asc" | "price_desc" | "stock">("featured");
 
@@ -215,7 +215,7 @@ export function CatalogView({
             return (
               <article
                 key={p.id}
-                onClick={() => onSelectProduct(p)}
+                onClick={() => navigate(`/product/${p.id}`)}
                 className="group flex cursor-pointer flex-col overflow-hidden rounded-lg border border-[#E5E7EB] bg-white transition-colors hover:border-[#9CA3AF]"
               >
                 <div className="relative aspect-square overflow-hidden bg-[#F4F5F7]">
