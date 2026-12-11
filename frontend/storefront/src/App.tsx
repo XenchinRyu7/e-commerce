@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { Navigate, NavLink, Route, Routes, useNavigate } from "react-router-dom";
+import { Home, Package, ShoppingCart, User as UserIcon } from "lucide-react";
 import type { Cart, Order, Payment, Product, Shipment, ShippingRate, ShopMember, User } from "./domain/types";
 import { api } from "./services/api";
 import { LoginPage } from "./pages/LoginPage";
@@ -11,9 +12,11 @@ import { OrdersView } from "./features/orders/OrdersView";
 import { ProfileView } from "./features/profile/ProfileView";
 import { SellerCenterView } from "./features/mitra/SellerCenterView";
 import { OpenShopView } from "./features/mitra/OpenShopView";
+import { ProductDetailDrawer } from "./components/ui/ProductDetailDrawer";
 
 const SESSION_KEY = "nusamart_session_v1";
 const WISHLIST_KEY = "nusamart_wishlist_v1";
+const VOUCHERS_KEY = "nusamart_vouchers_v1";
 
 export function App() {
   const navigate = useNavigate();
@@ -21,6 +24,7 @@ export function App() {
   const [token, setToken] = useState("");
   const [search, setSearch] = useState("");
   const [cartOpen, setCartOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
   const [products, setProducts] = useState<Product[]>([]);
   const [sellerProducts, setSellerProducts] = useState<Product[]>([]);
@@ -33,9 +37,17 @@ export function App() {
   const [shipments, setShipments] = useState<Shipment[]>([]);
   const [selectedCourier, setSelectedCourier] = useState("JNE_REG");
   const [selectedPayment, setSelectedPayment] = useState("VA_BCA");
+  const [appliedVoucher, setAppliedVoucher] = useState("");
   const [wishlist, setWishlist] = useState<string[]>(() => {
     try {
       return JSON.parse(localStorage.getItem(WISHLIST_KEY) || "[]") as string[];
+    } catch {
+      return [];
+    }
+  });
+  const [claimedVouchers, setClaimedVouchers] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(VOUCHERS_KEY) || "[]") as string[];
     } catch {
       return [];
     }
@@ -57,6 +69,35 @@ export function App() {
       localStorage.setItem(WISHLIST_KEY, JSON.stringify(next));
       return next;
     });
+  };
+
+  const claimVoucher = (code: string) => {
+    setClaimedVouchers((prev) => {
+      if (prev.includes(code)) {
+        notify("ok", `Voucher ${code} sudah diklaim. Gunakan di keranjang saat checkout.`);
+        return prev;
+      }
+      const next = [...prev, code];
+      localStorage.setItem(VOUCHERS_KEY, JSON.stringify(next));
+      setAppliedVoucher(code);
+      notify("ok", `Voucher ${code} berhasil diklaim dan siap dipakai saat checkout.`);
+      return next;
+    });
+  };
+
+  const handleAddToCart = async (p: Product, quantity = 1) => {
+    try {
+      const updated = await api.addToCart(token, {
+        product_id: p.id,
+        product_name: p.name,
+        price_idr: p.price_idr,
+        quantity,
+      });
+      setCart(updated);
+      notify("ok", `Ditambahkan ke keranjang: ${p.name} (x${quantity})`);
+    } catch (err) {
+      notify("err", (err as Error).message);
+    }
   };
 
   const refreshAll = async (jwt: string, currentUser?: User | null) => {
@@ -139,7 +180,7 @@ export function App() {
         {toast && (
           <div role="status" aria-live="polite" className="fixed bottom-4 right-4 z-50 max-w-md">
             <div
-              className={`rounded-xl border px-4 py-3 text-xs font-semibold shadow-lg ${
+              className={`rounded-lg border px-4 py-3 text-xs font-semibold shadow-lg ${
                 toast.type === "ok"
                   ? "border-emerald-300 bg-emerald-50 text-emerald-900"
                   : "border-red-300 bg-red-50 text-red-900"
@@ -248,7 +289,7 @@ export function App() {
         element={isAuthed ? <Navigate to="/" replace /> : <RegisterPage onSuccess={persistSession} />}
       />
 
-      {/* Dedicated Full-Bleed Seller Center routes (Tokopedia Seller layout) */}
+      {/* Dedicated Full-Bleed Seller Center routes */}
       <Route path="/seller" element={!isAuthed ? <Navigate to="/login" replace /> : renderSellerCenter()} />
       <Route path="/mitra" element={!isAuthed ? <Navigate to="/login" replace /> : renderSellerCenter()} />
 
@@ -259,7 +300,7 @@ export function App() {
           !isAuthed ? (
             <Navigate to="/login" replace />
           ) : (
-            <div className="min-h-screen bg-stone-50 text-stone-900">
+            <div className="min-h-screen bg-[#F9FAFB] text-[#111827]">
               <Navbar
                 user={user!}
                 search={search}
@@ -274,7 +315,7 @@ export function App() {
               {toast && (
                 <div role="status" aria-live="polite" className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
                   <div
-                    className={`rounded-xl border px-4 py-2.5 text-xs font-medium ${
+                    className={`rounded-lg border px-4 py-2.5 text-xs font-medium ${
                       toast.type === "ok"
                         ? "border-emerald-300 bg-emerald-50 text-emerald-900"
                         : "border-red-300 bg-red-50 text-red-900"
@@ -285,7 +326,7 @@ export function App() {
                 </div>
               )}
 
-              <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+              <main className="mx-auto max-w-6xl px-4 py-5 pb-20 sm:px-6 sm:py-6 md:pb-8">
                 <Routes>
                   <Route
                     path="/"
@@ -296,22 +337,12 @@ export function App() {
                         error={loadError}
                         search={search}
                         wishlist={wishlist}
+                        claimedVouchers={claimedVouchers}
                         onToggleWishlist={toggleWishlist}
+                        onClaimVoucher={claimVoucher}
+                        onSelectProduct={setSelectedProduct}
                         onRetry={() => void refreshAll(token)}
-                        onAddToCart={async (p) => {
-                          try {
-                            const updated = await api.addToCart(token, {
-                              product_id: p.id,
-                              product_name: p.name,
-                              price_idr: p.price_idr,
-                              quantity: 1,
-                            });
-                            setCart(updated);
-                            notify("ok", `Ditambahkan ke keranjang: ${p.name}`);
-                          } catch (err) {
-                            notify("err", (err as Error).message);
-                          }
-                        }}
+                        onAddToCart={(p) => void handleAddToCart(p, 1)}
                       />
                     }
                   />
@@ -343,6 +374,7 @@ export function App() {
                             notify("err", (err as Error).message);
                           }
                         }}
+                        onNotify={notify}
                       />
                     }
                   />
@@ -355,20 +387,7 @@ export function App() {
                         products={products}
                         wishlist={wishlist}
                         onToggleWishlist={toggleWishlist}
-                        onAddToCart={async (p) => {
-                          try {
-                            const updated = await api.addToCart(token, {
-                              product_id: p.id,
-                              product_name: p.name,
-                              price_idr: p.price_idr,
-                              quantity: 1,
-                            });
-                            setCart(updated);
-                            notify("ok", `Ditambahkan ke keranjang: ${p.name}`);
-                          } catch (err) {
-                            notify("err", (err as Error).message);
-                          }
-                        }}
+                        onAddToCart={(p) => void handleAddToCart(p, 1)}
                       />
                     }
                   />
@@ -387,7 +406,7 @@ export function App() {
                               });
                               persistSession(res.user, res.access_token);
                               navigate("/seller", { replace: true });
-                              notify("ok", `Toko "${shopName}" aktif. Akun Anda kini berstatus SELLER_OWNER.`);
+                              notify("ok", `Toko "${shopName}" aktif. Akun Anda kini berstatus Owner Toko.`);
                             } catch (err) {
                               notify("err", (err as Error).message);
                             }
@@ -400,16 +419,76 @@ export function App() {
                 </Routes>
               </main>
 
+              {/* Mobile-First Bottom Navigation Bar */}
+              <nav
+                aria-label="Navigasi seluler"
+                className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-[#E5E7EB] bg-white md:hidden"
+              >
+                <NavLink
+                  to="/"
+                  end
+                  className={({ isActive }) =>
+                    `flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold ${
+                      isActive ? "text-[#008A48]" : "text-[#6B7280]"
+                    }`
+                  }
+                >
+                  <Home className="h-4 w-4" />
+                  <span>Beranda</span>
+                </NavLink>
+                <NavLink
+                  to="/orders"
+                  className={({ isActive }) =>
+                    `flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold ${
+                      isActive ? "text-[#008A48]" : "text-[#6B7280]"
+                    }`
+                  }
+                >
+                  <Package className="h-4 w-4" />
+                  <span>Transaksi</span>
+                </NavLink>
+                <button
+                  type="button"
+                  onClick={() => setCartOpen(true)}
+                  className="relative flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold text-[#6B7280]"
+                >
+                  <ShoppingCart className="h-4 w-4" />
+                  <span>Keranjang{cart.total_items > 0 ? ` (${cart.total_items})` : ""}</span>
+                </button>
+                <NavLink
+                  to="/profile"
+                  className={({ isActive }) =>
+                    `flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold ${
+                      isActive ? "text-[#008A48]" : "text-[#6B7280]"
+                    }`
+                  }
+                >
+                  <UserIcon className="h-4 w-4" />
+                  <span>Profil</span>
+                </NavLink>
+              </nav>
+
+              <ProductDetailDrawer
+                product={selectedProduct}
+                wished={selectedProduct ? wishlist.includes(selectedProduct.id) : false}
+                onClose={() => setSelectedProduct(null)}
+                onToggleWishlist={toggleWishlist}
+                onAddToCart={(p, qty) => void handleAddToCart(p, qty)}
+              />
+
               <CartDrawer
                 open={cartOpen}
                 cart={cart}
                 rates={rates}
                 selectedCourier={selectedCourier}
                 selectedPayment={selectedPayment}
+                claimedVouchers={claimedVouchers}
+                appliedVoucher={appliedVoucher}
                 submitting={checkoutBusy}
                 onClose={() => setCartOpen(false)}
                 onSelectCourier={setSelectedCourier}
                 onSelectPayment={setSelectedPayment}
+                onSelectVoucher={setAppliedVoucher}
                 onRemoveItem={async (productId) => {
                   try {
                     const updated = await api.removeFromCart(token, productId);
@@ -418,24 +497,27 @@ export function App() {
                     notify("err", (err as Error).message);
                   }
                 }}
-                onCheckout={async () => {
+                onCheckout={async (discountIdr) => {
                   if (cart.items.length === 0) return;
                   setCheckoutBusy(true);
                   try {
                     const shippingCost = rates.find((r) => r.code === selectedCourier)?.cost_idr ?? 18000;
-                    for (const item of cart.items) {
+                    for (let idx = 0; idx < cart.items.length; idx++) {
+                      const item = cart.items[idx];
                       const order = await api.createOrder(token, item.product_id, item.quantity);
+                      const appliedDiscount = idx === 0 ? discountIdr : 0;
                       await api.createPayment(token, {
                         order_id: order.id,
                         method: selectedPayment,
-                        amount_idr: order.total_price_idr + shippingCost,
+                        amount_idr: Math.max(0, order.total_price_idr + shippingCost - appliedDiscount),
                       });
                     }
                     await api.clearCart(token);
+                    setAppliedVoucher("");
                     setCartOpen(false);
                     await refreshAll(token);
                     navigate("/orders");
-                    notify("ok", "Checkout berhasil! Silakan selesaikan pembayaran Virtual Account pada halaman Transaksi.");
+                    notify("ok", "Checkout berhasil. Selesaikan pembayaran di halaman Daftar Transaksi.");
                   } catch (err) {
                     notify("err", (err as Error).message);
                   } finally {

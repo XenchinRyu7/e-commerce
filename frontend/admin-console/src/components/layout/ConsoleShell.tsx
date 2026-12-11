@@ -20,7 +20,7 @@ interface RoleMeta {
 }
 
 export const ROLE_HOME_ROUTE: Record<StaffRole, string> = {
-  SUPER_ADMIN: "/governance",
+  SUPER_ADMIN: "/",
   CS_AGENT: "/orders",
   TRUST_SAFETY: "/moderation",
   FRAUD_RISK: "/fraud",

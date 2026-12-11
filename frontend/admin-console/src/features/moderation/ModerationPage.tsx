@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { Product, StaffRole } from "../../domain/types";
 import { formatIDR } from "../../utils/format";
 import { Button, Input, Panel, StatusTag } from "../../components/ui/primitives";
+import { ConfirmDialog, MetricStrip } from "../../components/ui/ops";
 
 interface ModerationPageProps {
   role: StaffRole;
@@ -15,6 +16,7 @@ export function ModerationPage({ role, products, loading, onModerate }: Moderati
   const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "BLOCKED">("ALL");
   const [reason, setReason] = useState("Pelanggaran kebijakan katalog");
   const [busyId, setBusyId] = useState("");
+  const [pendingBlock, setPendingBlock] = useState<Product | null>(null);
 
   const canModerate = role === "SUPER_ADMIN" || role === "TRUST_SAFETY";
 
@@ -31,6 +33,10 @@ export function ModerationPage({ role, products, loading, onModerate }: Moderati
     });
   }, [products, query, statusFilter]);
 
+  const activeCount = products.filter((p) => p.status === "ACTIVE").length;
+  const blockedCount = products.filter((p) => p.status === "BLOCKED").length;
+  const lowStockCount = products.filter((p) => p.stock <= 5).length;
+
   const runAction = async (id: string, nextStatus: "ACTIVE" | "BLOCKED") => {
     setBusyId(id);
     try {
@@ -44,15 +50,28 @@ export function ModerationPage({ role, products, loading, onModerate }: Moderati
     <section className="space-y-4">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <h1 className="text-lg font-bold tracking-tight text-[#101828]">Moderasi Katalog</h1>
-        {!canModerate && (
-          <StatusTag tone="amber">Read-only ({role})</StatusTag>
-        )}
+        {!canModerate && <StatusTag tone="amber">Read-only ({role})</StatusTag>}
       </div>
+
+      <MetricStrip
+        columns={4}
+        items={[
+          { label: "Total SKU", value: String(products.length), onClick: () => setStatusFilter("ALL") },
+          { label: "SKU Aktif", value: String(activeCount), onClick: () => setStatusFilter("ACTIVE") },
+          {
+            label: "SKU Diblokir",
+            value: String(blockedCount),
+            deltaTone: blockedCount > 0 ? "down" : "neutral",
+            onClick: () => setStatusFilter("BLOCKED"),
+          },
+          { label: "Stok Menipis", value: String(lowStockCount), subtext: "Stok <= 5 unit" },
+        ]}
+      />
 
       <Panel className="p-4">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <div>
-            <label htmlFor="mod-search" className="mb-1 block text-xs font-semibold text-slate-700">
+            <label htmlFor="mod-search" className="mb-1 block text-xs font-semibold text-[#344054]">
               Cari Produk / Toko
             </label>
             <Input
@@ -64,7 +83,7 @@ export function ModerationPage({ role, products, loading, onModerate }: Moderati
           </div>
 
           <div>
-            <label htmlFor="mod-reason" className="mb-1 block text-xs font-semibold text-slate-700">
+            <label htmlFor="mod-reason" className="mb-1 block text-xs font-semibold text-[#344054]">
               Catatan Alasan Audit
             </label>
             <Input
@@ -76,7 +95,7 @@ export function ModerationPage({ role, products, loading, onModerate }: Moderati
           </div>
 
           <div>
-            <span className="mb-1 block text-xs font-semibold text-slate-700">Filter Status</span>
+            <span className="mb-1 block text-xs font-semibold text-[#344054]">Filter Status</span>
             <div className="flex gap-1.5">
               {(["ALL", "ACTIVE", "BLOCKED"] as const).map((st) => (
                 <button
@@ -86,8 +105,8 @@ export function ModerationPage({ role, products, loading, onModerate }: Moderati
                   onClick={() => setStatusFilter(st)}
                   className={`min-h-11 sm:min-h-9 flex-1 rounded-md border text-xs font-medium ${
                     statusFilter === st
-                      ? "border-slate-900 bg-slate-900 text-white"
-                      : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                      ? "border-[#101828] bg-[#101828] text-white"
+                      : "border-[#D0D5DD] bg-white text-[#344054] hover:bg-[#F9FAFB]"
                   }`}
                 >
                   {st}
@@ -100,15 +119,15 @@ export function ModerationPage({ role, products, loading, onModerate }: Moderati
 
       <Panel className="overflow-hidden">
         {loading ? (
-          <div role="status" className="p-6 text-center text-xs text-slate-600">
+          <div role="status" className="p-6 text-center text-xs text-[#667085]">
             Memuat data katalog...
           </div>
         ) : filtered.length === 0 ? (
-          <div className="p-8 text-center text-xs text-slate-600">Tidak ada produk yang cocok dengan filter.</div>
+          <div className="p-8 text-center text-xs text-[#667085]">Tidak ada produk yang cocok dengan filter.</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] text-slate-600">
+              <thead className="border-b border-[#E4E7EC] bg-[#F9FAFB] text-[11px] text-[#475467]">
                 <tr>
                   <th className="px-4 py-2.5 font-semibold">Product ID</th>
                   <th className="px-4 py-2.5 font-semibold">Nama Produk</th>
@@ -119,16 +138,16 @@ export function ModerationPage({ role, products, loading, onModerate }: Moderati
                   <th className="px-4 py-2.5 text-right font-semibold">Tindakan</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#F2F4F7]">
                 {filtered.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-2.5 font-mono text-slate-700">{p.id}</td>
-                    <td className="px-4 py-2.5 font-medium text-slate-950">{p.name}</td>
-                    <td className="px-4 py-2.5 font-mono text-slate-600">{p.merchant_id}</td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-900">
+                  <tr key={p.id} className="hover:bg-[#F9FAFB]">
+                    <td className="px-4 py-2.5 font-mono text-[#475467]">{p.id}</td>
+                    <td className="px-4 py-2.5 font-medium text-[#101828]">{p.name}</td>
+                    <td className="px-4 py-2.5 font-mono text-[#667085]">{p.merchant_id}</td>
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#101828]">
                       {formatIDR(p.price_idr)}
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-700">{p.stock}</td>
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#344054]">{p.stock}</td>
                     <td className="px-4 py-2.5">
                       <StatusTag tone={p.status === "ACTIVE" ? "blue" : "red"}>{p.status}</StatusTag>
                     </td>
@@ -138,7 +157,7 @@ export function ModerationPage({ role, products, loading, onModerate }: Moderati
                           variant="danger"
                           compact
                           disabled={!canModerate || busyId === p.id}
-                          onClick={() => void runAction(p.id, "BLOCKED")}
+                          onClick={() => setPendingBlock(p)}
                         >
                           {busyId === p.id ? "Memproses..." : "Blokir"}
                         </Button>
@@ -160,6 +179,20 @@ export function ModerationPage({ role, products, loading, onModerate }: Moderati
           </div>
         )}
       </Panel>
+
+      <ConfirmDialog
+        open={Boolean(pendingBlock)}
+        title={`Blokir produk ${pendingBlock?.name ?? ""}?`}
+        message={`SKU ${pendingBlock?.id ?? ""} akan disembunyikan dari katalog publik dengan alasan: "${reason.trim() || "Moderasi internal"}".`}
+        confirmLabel="Blokir Produk"
+        destructive
+        onCancel={() => setPendingBlock(null)}
+        onConfirm={() => {
+          const target = pendingBlock;
+          setPendingBlock(null);
+          if (target) void runAction(target.id, "BLOCKED");
+        }}
+      />
     </section>
   );
 }

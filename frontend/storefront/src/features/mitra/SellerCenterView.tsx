@@ -12,9 +12,10 @@ import {
   MessageSquare,
   Send,
   Settings,
+  Star,
   Store,
+  Tag,
   Trash2,
-  TrendingUp,
   User as UserIcon,
   UserPlus,
   Users,
@@ -23,6 +24,7 @@ import {
 } from "lucide-react";
 import type { Order, Product, Shipment, ShopMember, ShopRole, User } from "../../domain/types";
 import { formatIDR } from "../../utils/format";
+import { getProductImage } from "../../utils/productImages";
 import { Badge, Button, Card, Input } from "../../components/ui/primitives";
 import { MitraInventoryTab } from "./MitraInventoryTab";
 import { MitraOrdersTab } from "./MitraOrdersTab";
@@ -51,7 +53,7 @@ interface SellerCenterViewProps {
   onLogout: () => void;
 }
 
-type SellerSection = "overview" | "products" | "orders" | "chat" | "finance" | "team" | "settings";
+type SellerSection = "overview" | "products" | "orders" | "promotions" | "chat" | "finance" | "team" | "settings";
 
 interface ChatThread {
   id: string;
@@ -149,6 +151,14 @@ export function SellerCenterView({
     { id: "WD-2041", date: "08 Des 2026", bank: "BCA •••• 8821", amount: 3450000, status: "SELESAI" },
   ]);
 
+  // Store promotions state (Owner & Catalog Admin)
+  const [promos, setPromos] = useState([
+    { id: "PRM-01", code: "NUSATECH50", label: "Potongan Rp 50.000 min. belanja Rp 500.000", used: 14, quota: 50, active: true },
+    { id: "PRM-02", code: "ONGKIR20", label: "Subsidi ongkir Rp 20.000 semua kurir", used: 32, quota: 100, active: true },
+  ]);
+  const [promoCode, setPromoCode] = useState("");
+  const [promoLabel, setPromoLabel] = useState("");
+
   // Team invite state
   const [memberEmail, setMemberEmail] = useState("");
   const [memberRole, setMemberRole] = useState<ShopRole>("SELLER_CATALOG_ADMIN");
@@ -181,6 +191,7 @@ export function SellerCenterView({
     { id: "overview", label: "Ringkasan", icon: BarChart3, allowed: true },
     { id: "products", label: "Produk", icon: Box, badge: products.length, allowed: canCatalogRead },
     { id: "orders", label: "Pesanan", icon: ClipboardList, badge: needProcessCount, allowed: canOrdersRead },
+    { id: "promotions", label: "Promosi", icon: Tag, badge: promos.filter((p) => p.active).length, allowed: canCatalogWrite },
     { id: "chat", label: "Chat", icon: MessageSquare, badge: unreadChatCount, allowed: canChat },
     { id: "finance", label: "Keuangan", icon: Wallet, allowed: canWithdraw },
     { id: "team", label: "Tim Toko", icon: Users, badge: members.length, allowed: canManageTeam },
@@ -402,128 +413,200 @@ export function SellerCenterView({
         </header>
 
         <main className="flex-1 p-4 sm:p-6 max-w-6xl w-full mx-auto space-y-6">
-          {/* 1. OVERVIEW */}
+          {/* 1. OVERVIEW — Store-scoped operational workspace (flat hairline structure) */}
           {section === "overview" && (
             <>
-              <div className="space-y-3">
-                <h2 className="text-sm font-bold text-[#111827]">Penting Hari Ini</h2>
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                  <button
-                    type="button"
-                    onClick={() => setSection("orders")}
-                    className="rounded-xl border border-[#E5E7EB] bg-white p-4 text-left transition-colors hover:border-[#00AA5B]"
-                  >
-                    <div className="text-xs font-medium text-[#6B7280]">Perlu Diproses</div>
-                    <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#008A48]">{needProcessCount}</div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSection("orders")}
-                    className="rounded-xl border border-[#E5E7EB] bg-white p-4 text-left transition-colors hover:border-[#00AA5B]"
-                  >
-                    <div className="text-xs font-medium text-[#6B7280]">Dalam Pengiriman</div>
-                    <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#111827]">{shippedCount}</div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSection("products")}
-                    className="rounded-xl border border-[#E5E7EB] bg-white p-4 text-left transition-colors hover:border-[#00AA5B]"
-                  >
-                    <div className="text-xs font-medium text-[#6B7280]">Stok Menipis</div>
-                    <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#B45309]">{lowStockCount}</div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSection("chat")}
-                    className="rounded-xl border border-[#E5E7EB] bg-white p-4 text-left transition-colors hover:border-[#00AA5B]"
-                  >
-                    <div className="text-xs font-medium text-[#6B7280]">Chat Belum Dibalas</div>
-                    <div className="mt-1 text-2xl font-extrabold tabular-nums text-[#111827]">{unreadChatCount}</div>
-                  </button>
+              {/* Action Strip: Things the merchant must act on right now */}
+              <div className="border border-[#E5E7EB] bg-white">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] px-4 py-2.5 bg-[#F9FAFB]">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#4B5563]">Perlu Tindakan</span>
+                  <div className="flex flex-wrap gap-2">
+                    {canCatalogWrite && (
+                      <Button size="sm" onClick={() => setSection("products")}>+ Produk</Button>
+                    )}
+                    {canOrdersWrite && (
+                      <Button size="sm" variant="outline" onClick={() => setSection("orders")}>Proses Pesanan</Button>
+                    )}
+                    {canWithdraw && (
+                      <Button size="sm" variant="outline" onClick={() => setSection("finance")}>Tarik Saldo</Button>
+                    )}
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#E5E7EB]">
+                  {[
+                    { label: "Perlu Diproses", val: needProcessCount, tone: needProcessCount > 0 ? "text-[#008A48]" : "text-[#111827]", to: "orders" as SellerSection },
+                    { label: "Menunggu Kirim", val: shippedCount, tone: "text-[#111827]", to: "orders" as SellerSection },
+                    { label: "Stok Menipis", val: lowStockCount, tone: lowStockCount > 0 ? "text-[#B45309]" : "text-[#111827]", to: "products" as SellerSection },
+                    { label: "Retur / Komplain", val: disputedCount, tone: disputedCount > 0 ? "text-[#B91C1C]" : "text-[#111827]", to: "orders" as SellerSection },
+                    { label: "Chat Belum Dibalas", val: unreadChatCount, tone: "text-[#111827]", to: "chat" as SellerSection },
+                  ].map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => setSection(item.to)}
+                      className="px-4 py-3.5 text-left transition-colors hover:bg-[#F9FAFB]"
+                    >
+                      <div className="text-[11px] font-medium text-[#6B7280]">{item.label}</div>
+                      <div className={`mt-1 font-mono text-2xl font-bold tabular-nums ${item.tone}`}>{item.val}</div>
+                    </button>
+                  ))}
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-                <Card className="p-5 lg:col-span-2 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-[#111827]">Pendapatan Toko</h3>
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#008A48]">
-                      <TrendingUp className="h-3.5 w-3.5" /> +18.4%
-                    </span>
+              {/* Store-only Metrics Strip (never marketplace-wide GMV) */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 border border-[#E5E7EB] bg-white divide-y lg:divide-y-0 lg:divide-x divide-[#E5E7EB]">
+                <div className="p-4">
+                  <div className="text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">Penjualan Toko</div>
+                  <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#111827]">{formatIDR(totalRevenue)}</div>
+                </div>
+                <div className="p-4">
+                  <div className="text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">Saldo Siap Tarik</div>
+                  <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#008A48]">{formatIDR(withdrawableBalance)}</div>
+                </div>
+                <div className="p-4">
+                  <div className="text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">Konversi Toko</div>
+                  <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#111827]">3.8%</div>
+                </div>
+                <div className="p-4">
+                  <div className="text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">Rating Toko</div>
+                  <div className="mt-1 flex items-center gap-1 font-mono text-lg font-bold tabular-nums text-[#111827]">
+                    <Star className="h-4 w-4 fill-[#F59E0B] text-[#F59E0B]" /> 4.9 <span className="text-xs font-normal text-[#6B7280]">(142)</span>
                   </div>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="rounded-lg bg-[#F9FAFB] p-3.5">
-                      <div className="text-xs text-[#6B7280]">Omzet</div>
-                      <div className="mt-1 text-xl font-extrabold tabular-nums text-[#111827]">{formatIDR(totalRevenue)}</div>
-                    </div>
-                    <div className="rounded-lg bg-[#EBFBF3]/70 p-3.5">
-                      <div className="text-xs text-[#008A48]">Saldo Siap Tarik</div>
-                      <div className="mt-1 text-xl font-extrabold tabular-nums text-[#008A48]">{formatIDR(withdrawableBalance)}</div>
-                    </div>
-                  </div>
-                  <div className="pt-2">
-                    <div className="mb-2 flex items-center justify-between text-[11px] text-[#6B7280]">
-                      <span className="font-semibold text-[#374151]">7 Hari Terakhir</span>
-                      <span className="font-mono">Sen — Min</span>
-                    </div>
-                    <svg viewBox="0 0 420 110" className="w-full h-28 overflow-visible" role="img" aria-label="Grafik penjualan 7 hari">
-                      <line x1="0" y1="20" x2="420" y2="20" stroke="#F3F4F6" strokeWidth="1" />
-                      <line x1="0" y1="55" x2="420" y2="55" stroke="#F3F4F6" strokeWidth="1" />
-                      <line x1="0" y1="90" x2="420" y2="90" stroke="#E5E7EB" strokeWidth="1" />
-                      <path
-                        d="M 10 72 L 76 58 L 142 64 L 208 42 L 274 30 L 340 46 L 410 18 L 410 90 L 10 90 Z"
-                        fill="#00AA5B"
-                        fillOpacity="0.09"
-                      />
-                      <path
-                        d="M 10 72 L 76 58 L 142 64 L 208 42 L 274 30 L 340 46 L 410 18"
-                        fill="none"
-                        stroke="#00AA5B"
-                        strokeWidth="2.2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                      {[
-                        { x: 10, y: 72, d: "Sen" },
-                        { x: 76, y: 58, d: "Sel" },
-                        { x: 142, y: 64, d: "Rab" },
-                        { x: 208, y: 42, d: "Kam" },
-                        { x: 274, y: 30, d: "Jum" },
-                        { x: 340, y: 46, d: "Sab" },
-                        { x: 410, y: 18, d: "Min" },
-                      ].map((pt) => (
-                        <g key={pt.d}>
-                          <circle cx={pt.x} cy={pt.y} r="3.5" fill="#FFFFFF" stroke="#00AA5B" strokeWidth="2" />
-                          <text x={pt.x} y="106" textAnchor="middle" fill="#6B7280" fontSize="10">
-                            {pt.d}
-                          </text>
-                        </g>
-                      ))}
-                    </svg>
-                  </div>
-                </Card>
+                </div>
+              </div>
 
-                <Card className="p-5 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-[#111827]">Performa Toko</h3>
-                    <Badge variant="success">98 / 100</Badge>
+              {/* Product Performance Table + Recent Buyer Reviews */}
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                <div className="lg:col-span-7 border border-[#E5E7EB] bg-white overflow-hidden">
+                  <div className="flex items-center justify-between border-b border-[#E5E7EB] px-4 py-3 bg-[#F9FAFB]">
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-[#374151]">Performa Produk Toko</h2>
+                    <button type="button" onClick={() => setSection("products")} className="text-xs font-semibold text-[#008A48] hover:underline">
+                      Semua SKU →
+                    </button>
                   </div>
-                  <div className="space-y-3 text-xs">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-[#E5E7EB] text-[11px] text-[#6B7280]">
+                        <tr>
+                          <th className="px-4 py-2.5 font-semibold">Produk</th>
+                          <th className="px-4 py-2.5 text-right font-semibold">Harga</th>
+                          <th className="px-4 py-2.5 text-right font-semibold">Stok</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#F3F4F6]">
+                        {products.slice(0, 5).map((p) => (
+                          <tr key={p.id} className="hover:bg-[#F9FAFB]">
+                            <td className="px-4 py-2.5">
+                              <div className="flex items-center gap-2.5">
+                                <img src={getProductImage(p)} alt={p.name} className="h-8 w-8 rounded object-cover bg-[#F4F5F7] shrink-0" />
+                                <span className="font-medium text-[#111827] truncate max-w-[220px]">{p.name}</span>
+                              </div>
+                            </td>
+                            <td className="px-4 py-2.5 text-right font-mono tabular-nums">{formatIDR(p.price_idr)}</td>
+                            <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                              <span className={p.stock <= 5 ? "font-bold text-[#B45309]" : "text-[#374151]"}>{p.stock}</span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-5 border border-[#E5E7EB] bg-white overflow-hidden">
+                  <div className="border-b border-[#E5E7EB] px-4 py-3 bg-[#F9FAFB]">
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-[#374151]">Ulasan Pembeli Terbaru</h2>
+                  </div>
+                  <div className="divide-y divide-[#F3F4F6] text-xs">
                     {[
-                      { label: "Kecepatan Balas Chat", val: "98%" },
-                      { label: "Kecepatan Kirim", val: "96%" },
-                      { label: "Rating Produk", val: "4.9 / 5.0" },
-                      { label: "Komplain Aktif", val: String(disputedCount) },
-                    ].map((m) => (
-                      <div key={m.label} className="flex items-center justify-between border-b border-[#F3F4F6] pb-2">
-                        <span className="text-[#6B7280]">{m.label}</span>
-                        <span className="font-bold tabular-nums text-[#111827]">{m.val}</span>
+                      { buyer: "Hendra Gunawan", sku: "Mechanical Keyboard 75%", date: "09 Des", text: "Switch empuk, casing aluminum kokoh, pengiriman cepat." },
+                      { buyer: "Citra Lestari", sku: "USB-C GaN Charger 100W", date: "08 Des", text: "Aman dipakai ngecas laptop dan HP barengan, tidak panas." },
+                      { buyer: "Nadia Putri", sku: "Ergonomic Desk Mat", date: "06 Des", text: "Jahitan rapi, anti air, ukuran pas di meja 120cm." },
+                    ].map((rev, i) => (
+                      <div key={i} className="p-4 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-[#111827]">{rev.buyer}</span>
+                          <span className="text-[11px] text-[#9CA3AF]">{rev.date}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-[11px] text-[#6B7280]">
+                          <Star className="h-3 w-3 fill-[#F59E0B] text-[#F59E0B]" /> 5.0 · {rev.sku}
+                        </div>
+                        <p className="text-[#4B5563]">{rev.text}</p>
                       </div>
                     ))}
                   </div>
-                </Card>
+                </div>
               </div>
             </>
+          )}
+
+          {/* 3B. PROMOTIONS (Owner & Catalog Admin) */}
+          {section === "promotions" && (
+            !canCatalogWrite ? (
+              renderLocked("Promosi Toko", "Owner Toko & Admin Katalog")
+            ) : (
+              <div className="space-y-5">
+                <Card className="p-5">
+                  <h2 className="text-sm font-bold text-[#111827]">Buat Voucher Toko</h2>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!promoCode.trim() || !promoLabel.trim()) return;
+                      setPromos((prev) => [
+                        { id: "PRM-0" + (prev.length + 1), code: promoCode.trim().toUpperCase(), label: promoLabel.trim(), used: 0, quota: 100, active: true },
+                        ...prev,
+                      ]);
+                      setPromoCode("");
+                      setPromoLabel("");
+                    }}
+                    className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-12"
+                  >
+                    <div className="sm:col-span-3">
+                      <Input value={promoCode} onChange={(e) => setPromoCode(e.target.value)} placeholder="Kode (ex: HEMAT30)" required />
+                    </div>
+                    <div className="sm:col-span-7">
+                      <Input value={promoLabel} onChange={(e) => setPromoLabel(e.target.value)} placeholder="Keterangan potongan & min. belanja" required />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <Button type="submit" className="w-full">Buat</Button>
+                    </div>
+                  </form>
+                </Card>
+
+                <div className="border border-[#E5E7EB] bg-white overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[#E5E7EB] bg-[#F9FAFB] text-[11px] text-[#6B7280]">
+                      <tr>
+                        <th className="px-4 py-2.5 font-semibold">Kode</th>
+                        <th className="px-4 py-2.5 font-semibold">Promo</th>
+                        <th className="px-4 py-2.5 text-right font-semibold">Terpakai</th>
+                        <th className="px-4 py-2.5 font-semibold">Status</th>
+                        <th className="px-4 py-2.5 text-right font-semibold">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F3F4F6]">
+                      {promos.map((pr) => (
+                        <tr key={pr.id}>
+                          <td className="px-4 py-3 font-mono font-bold text-[#111827]">{pr.code}</td>
+                          <td className="px-4 py-3 text-[#374151]">{pr.label}</td>
+                          <td className="px-4 py-3 text-right font-mono tabular-nums">{pr.used} / {pr.quota}</td>
+                          <td className="px-4 py-3"><Badge variant={pr.active ? "success" : "neutral"}>{pr.active ? "AKTIF" : "NONAKTIF"}</Badge></td>
+                          <td className="px-4 py-3 text-right">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setPromos((prev) => prev.map((x) => (x.id === pr.id ? { ...x, active: !x.active } : x)))}
+                            >
+                              {pr.active ? "Nonaktifkan" : "Aktifkan"}
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )
           )}
 
           {/* 2. PRODUCTS */}

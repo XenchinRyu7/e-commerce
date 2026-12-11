@@ -179,10 +179,13 @@ export function App() {
                         products={products}
                         orders={orders}
                         payments={payments}
+                        shipments={shipments}
+                        users={users}
+                        shops={shops}
                         auditLogs={auditLogs}
-                        isSuperAdmin={true}
                         loading={loading}
                         error={error}
+                        onRetry={() => void loadData(token, staff!.role)}
                       />
                     ) : (
                       <Navigate to={homeRoute} replace />
