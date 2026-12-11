@@ -1,6 +1,7 @@
 import type { Order, Shipment } from "../../domain/types";
-import { Panel, StatusTag } from "../../components/ui/primitives";
-import { formatIDR } from "../../utils/format";
+import { formatIDR, formatTimestamp } from "../../utils/format";
+import { StatusTag } from "../../components/ui/primitives";
+import { EmptyState, LoadingRows, MetricStrip, PageHeader, Section, StateBadge, TableWrap } from "../../components/ui/ops";
 
 interface LogisticsOpsPageProps {
   shipments: Shipment[];
@@ -9,86 +10,103 @@ interface LogisticsOpsPageProps {
 }
 
 const COURIER_SLA = [
-  { courier: "JNE Express", sla: "97.4%", eta: "1-2 hari", status: "HEALTHY" },
-  { courier: "SiCepat BEST", sla: "95.9%", eta: "1-2 hari", status: "HEALTHY" },
-  { courier: "J&T Reguler", sla: "93.2%", eta: "2-3 hari", status: "WATCH" },
+  { courier: "JNE Express", sla: 97.4, eta: "1–2 hari", ok: true },
+  { courier: "SiCepat BEST", sla: 95.9, eta: "1–2 hari", ok: true },
+  { courier: "J&T Reguler", sla: 93.2, eta: "2–3 hari", ok: false },
 ];
 
 export function LogisticsOpsPage({ shipments, orders, loading }: LogisticsOpsPageProps) {
+  const inTransit = shipments.filter((s) => s.status === "IN_TRANSIT").length;
+  const failed = shipments.filter((s) => s.status === "FAILED").length;
   const shippedOrders = orders.filter((o) => o.status === "SHIPPED" || o.status === "DELIVERED").length;
 
   return (
-    <section className="space-y-5">
-      <h1 className="text-lg font-bold tracking-tight text-[#101828]">Logistics &amp; Courier</h1>
+    <div className="space-y-5">
+      <PageHeader title="Logistik" />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Panel className="p-4">
-          <div className="text-[11px] font-semibold uppercase text-slate-500">SLA Kurir</div>
-          <div className="mt-1 text-2xl font-bold tabular-nums text-teal-800">95.5%</div>
-        </Panel>
-        <Panel className="p-4">
-          <div className="text-[11px] font-semibold uppercase text-slate-500">Resi Aktif</div>
-          <div className="mt-1 text-2xl font-bold tabular-nums text-slate-950">{shipments.length}</div>
-        </Panel>
-        <Panel className="p-4">
-          <div className="text-[11px] font-semibold uppercase text-slate-500">Dalam Pengiriman</div>
-          <div className="mt-1 text-2xl font-bold tabular-nums text-slate-950">{shippedOrders}</div>
-        </Panel>
-        <Panel className="p-4">
-          <div className="text-[11px] font-semibold uppercase text-slate-500">Ekspedisi</div>
-          <div className="mt-1 text-2xl font-bold tabular-nums text-slate-950">{COURIER_SLA.length}</div>
-        </Panel>
-      </div>
+      <MetricStrip
+        items={[
+          { label: "SLA rata-rata", value: "95,5%" },
+          { label: "Total resi", value: String(shipments.length) },
+          { label: "Dalam pengiriman", value: String(inTransit || shippedOrders) },
+          { label: "Gagal kirim", value: String(failed), deltaTone: failed > 0 ? "down" : "neutral" },
+        ]}
+      />
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {COURIER_SLA.map((c) => (
-          <Panel key={c.courier} className="p-4 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-bold text-slate-950">{c.courier}</span>
-              <StatusTag tone={c.status === "HEALTHY" ? "blue" : "amber"}>{c.status}</StatusTag>
-            </div>
-            <div className="text-xs text-slate-600">SLA: <strong className="font-mono text-slate-950">{c.sla}</strong> · ETA {c.eta}</div>
-          </Panel>
-        ))}
-      </div>
+      <Section title="SLA ekspedisi" count={COURIER_SLA.length}>
+        <TableWrap>
+          <table className="ops-table">
+            <thead>
+              <tr>
+                <th>Ekspedisi</th>
+                <th className="w-[32%]">On-time SLA</th>
+                <th>Estimasi</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {COURIER_SLA.map((c) => (
+                <tr key={c.courier}>
+                  <td className="strong">{c.courier}</td>
+                  <td>
+                    <div className="flex items-center gap-2.5">
+                      <div className="h-1 flex-1 overflow-hidden rounded-full bg-subtle">
+                        <div className={`h-full rounded-full ${c.ok ? "bg-ink" : "bg-warn"}`} style={{ width: `${c.sla}%` }} />
+                      </div>
+                      <span className="w-12 text-right font-mono text-[12px] text-ink">
+                        {c.sla.toFixed(1).replace(".", ",")}%
+                      </span>
+                    </div>
+                  </td>
+                  <td className="text-muted">{c.eta}</td>
+                  <td>
+                    <StatusTag tone={c.ok ? "ok" : "warn"}>{c.ok ? "Normal" : "Pantau"}</StatusTag>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableWrap>
+      </Section>
 
-      <Panel className="overflow-hidden">
-        <div className="border-b border-slate-200 px-4 py-3">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">Daftar Resi</h2>
-        </div>
-        {loading ? (
-          <div className="p-6 text-center text-xs text-slate-500">Memuat data pengiriman...</div>
+      <Section title="Daftar resi" count={shipments.length}>
+        {loading && shipments.length === 0 ? (
+          <LoadingRows rows={5} />
         ) : shipments.length === 0 ? (
-          <div className="p-6 text-center text-xs text-slate-500">Belum ada resi pengiriman yang diterbitkan.</div>
+          <EmptyState message="Belum ada resi" />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] text-slate-600">
+          <TableWrap>
+            <table className="ops-table">
+              <thead>
                 <tr>
-                  <th className="px-4 py-2.5">Shipment ID</th>
-                  <th className="px-4 py-2.5">Order ID</th>
-                  <th className="px-4 py-2.5">Kurir</th>
-                  <th className="px-4 py-2.5">No. Resi (AWB)</th>
-                  <th className="px-4 py-2.5">Ongkir</th>
-                  <th className="px-4 py-2.5">Status</th>
+                  <th>Shipment</th>
+                  <th>Order</th>
+                  <th>Kurir</th>
+                  <th>No. resi</th>
+                  <th className="num">Ongkir</th>
+                  <th>Status</th>
+                  <th className="num">Dibuat</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody>
                 {shipments.map((s) => (
                   <tr key={s.id}>
-                    <td className="px-4 py-2.5 font-mono text-slate-700">{s.id}</td>
-                    <td className="px-4 py-2.5 font-mono text-slate-700">{s.order_id}</td>
-                    <td className="px-4 py-2.5 font-semibold">{s.courier}</td>
-                    <td className="px-4 py-2.5 font-mono">{s.awb_number}</td>
-                    <td className="px-4 py-2.5 font-mono">{formatIDR(s.cost_idr)}</td>
-                    <td className="px-4 py-2.5"><StatusTag tone="blue">{s.status}</StatusTag></td>
+                    <td className="id">{s.id}</td>
+                    <td className="id">{s.order_id}</td>
+                    <td className="strong">{s.courier}</td>
+                    <td className="font-mono text-[12px] text-ink-2">{s.awb_number}</td>
+                    <td className="num text-ink">{formatIDR(s.cost_idr)}</td>
+                    <td>
+                      <StateBadge domain="shipment" value={s.status} />
+                    </td>
+                    <td className="num text-[12px] text-muted">{formatTimestamp(s.created_at)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
         )}
-      </Panel>
-    </section>
+      </Section>
+    </div>
   );
 }

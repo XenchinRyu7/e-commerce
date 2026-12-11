@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Staff } from "../domain/types";
 import { internalApi } from "../services/internalApi";
-import { Button, Input, Panel } from "../components/ui/primitives";
+import { Button, Field, Input, Panel } from "../components/ui/primitives";
 
 interface StaffLoginPageProps {
   onSuccess: (staff: Staff, token: string) => void;
@@ -28,43 +28,42 @@ export function StaffLoginPage({ onSuccess }: StaffLoginPageProps) {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F8F9FB] px-4 py-10">
-      <div className="mb-6 text-center">
-        <span className="font-mono text-sm font-bold tracking-tight text-[#101828]">NUSAMART OPS</span>
-      </div>
+    <div className="flex min-h-screen flex-col items-center justify-center bg-canvas px-4 py-12">
+      <div className="w-full max-w-[360px] space-y-6">
+        <div className="flex items-center justify-center gap-2.5">
+          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-ink text-[13px] font-semibold text-white">
+            N
+          </span>
+          <span className="text-[14px] font-semibold tracking-[-0.01em] text-ink">NusaMart Ops</span>
+        </div>
 
-      <main className="w-full max-w-sm">
-        <Panel className="p-6 sm:p-8">
-          <header className="mb-6">
-            <h1 className="text-lg font-bold tracking-tight text-[#101828]">Masuk Internal</h1>
-          </header>
+        <Panel className="p-6">
+          <h1 className="mb-5 text-[16px] font-semibold tracking-[-0.015em] text-ink">Masuk</h1>
 
           {error && (
-            <div role="alert" className="mb-4 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
+            <div
+              role="alert"
+              className="mb-4 rounded-md border border-[#f3c9c6] bg-[#fdf5f4] px-3 py-2 text-[12px] text-danger"
+            >
               {error}
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label htmlFor="staff-email" className="mb-1 block text-xs font-semibold text-slate-700">
-                Email
-              </label>
+            <Field label="Email" htmlFor="staff-email">
               <Input
                 id="staff-email"
                 type="email"
                 required
+                autoFocus
                 autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="nama@ops.nusamart.id"
               />
-            </div>
+            </Field>
 
-            <div>
-              <label htmlFor="staff-password" className="mb-1 block text-xs font-semibold text-slate-700">
-                Password
-              </label>
+            <Field label="Password" htmlFor="staff-password">
               <Input
                 id="staff-password"
                 type="password"
@@ -72,16 +71,16 @@ export function StaffLoginPage({ onSuccess }: StaffLoginPageProps) {
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Password"
+                placeholder="••••••••"
               />
-            </div>
+            </Field>
 
-            <Button type="submit" disabled={loading} className="w-full">
+            <Button type="submit" disabled={loading} className="mt-1 w-full">
               {loading ? "Memverifikasi..." : "Masuk"}
             </Button>
           </form>
         </Panel>
-      </main>
+      </div>
     </div>
   );
 }

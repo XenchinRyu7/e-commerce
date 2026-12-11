@@ -1,6 +1,17 @@
 import { useState } from "react";
+import { Check, Minus, Plus } from "lucide-react";
 import type { Staff, StaffRole } from "../../domain/types";
-import { Button, Input, Panel, StatusTag } from "../../components/ui/primitives";
+import { STAFF_ROLE_LABEL } from "../../utils/labels";
+import { Button, Field, Input, Select } from "../../components/ui/primitives";
+import {
+  ConfirmDialog,
+  EmptyState,
+  LoadingRows,
+  PageHeader,
+  Section,
+  StateBadge,
+  TableWrap,
+} from "../../components/ui/ops";
 
 interface GovernancePageProps {
   currentStaffId: string;
@@ -22,7 +33,7 @@ const ALL_ROLES: StaffRole[] = [
 
 const RBAC_MATRIX: Array<{ capability: string } & Record<StaffRole, boolean>> = [
   {
-    capability: "Kelola Staf, RBAC & Audit Log",
+    capability: "Kelola staf & audit log",
     SUPER_ADMIN: true,
     CS_AGENT: false,
     TRUST_SAFETY: false,
@@ -32,7 +43,7 @@ const RBAC_MATRIX: Array<{ capability: string } & Record<StaffRole, boolean>> = 
     LOGISTICS_OPS: false,
   },
   {
-    capability: "Intervensi Sengketa & Status Pesanan",
+    capability: "Resolusi & ubah status pesanan",
     SUPER_ADMIN: true,
     CS_AGENT: true,
     TRUST_SAFETY: false,
@@ -42,7 +53,7 @@ const RBAC_MATRIX: Array<{ capability: string } & Record<StaffRole, boolean>> = 
     LOGISTICS_OPS: false,
   },
   {
-    capability: "Moderasi Produk & Toko (Blokir/Pulihkan)",
+    capability: "Moderasi produk & toko",
     SUPER_ADMIN: true,
     CS_AGENT: false,
     TRUST_SAFETY: true,
@@ -52,7 +63,7 @@ const RBAC_MATRIX: Array<{ capability: string } & Record<StaffRole, boolean>> = 
     LOGISTICS_OPS: false,
   },
   {
-    capability: "Bekukan / Pulihkan Akun User (Fraud & Risk)",
+    capability: "Bekukan & pulihkan akun",
     SUPER_ADMIN: true,
     CS_AGENT: false,
     TRUST_SAFETY: false,
@@ -62,7 +73,7 @@ const RBAC_MATRIX: Array<{ capability: string } & Record<StaffRole, boolean>> = 
     LOGISTICS_OPS: false,
   },
   {
-    capability: "Monitor Pembayaran, Escrow & Settlement",
+    capability: "Ledger pembayaran & escrow",
     SUPER_ADMIN: true,
     CS_AGENT: true,
     TRUST_SAFETY: false,
@@ -72,7 +83,7 @@ const RBAC_MATRIX: Array<{ capability: string } & Record<StaffRole, boolean>> = 
     LOGISTICS_OPS: false,
   },
   {
-    capability: "Kurasi Kategori, Campaign & Merchandising",
+    capability: "Kurasi kategori & promo",
     SUPER_ADMIN: true,
     CS_AGENT: false,
     TRUST_SAFETY: false,
@@ -82,7 +93,7 @@ const RBAC_MATRIX: Array<{ capability: string } & Record<StaffRole, boolean>> = 
     LOGISTICS_OPS: false,
   },
   {
-    capability: "Monitor SLA Kurir, Pengiriman & Tarif Wilayah",
+    capability: "SLA kurir & pengiriman",
     SUPER_ADMIN: true,
     CS_AGENT: true,
     TRUST_SAFETY: false,
@@ -92,7 +103,7 @@ const RBAC_MATRIX: Array<{ capability: string } & Record<StaffRole, boolean>> = 
     LOGISTICS_OPS: true,
   },
   {
-    capability: "Health & Latency Monitor",
+    capability: "Status layanan",
     SUPER_ADMIN: true,
     CS_AGENT: true,
     TRUST_SAFETY: true,
@@ -116,6 +127,7 @@ export function GovernancePage({
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<StaffRole>("TRUST_SAFETY");
   const [saving, setSaving] = useState(false);
+  const [pendingToggle, setPendingToggle] = useState<Staff | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -132,154 +144,170 @@ export function GovernancePage({
   };
 
   return (
-    <section className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-bold tracking-tight text-[#101828]">Governance &amp; RBAC</h1>
-        <Button compact onClick={() => setShowAdd((v) => !v)}>
-          {showAdd ? "Tutup" : "+ Tambah Staf"}
-        </Button>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="Akses & peran"
+        actions={
+          <Button variant={showAdd ? "outline" : "primary"} compact onClick={() => setShowAdd((v) => !v)}>
+            {!showAdd && <Plus className="h-3.5 w-3.5" />}
+            {showAdd ? "Tutup" : "Tambah staf"}
+          </Button>
+        }
+      />
 
       {showAdd && (
-        <Panel className="p-4">
-          <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <label htmlFor="gov-name" className="mb-1 block text-xs font-semibold text-slate-700">
-                Nama Staf
-              </label>
-              <Input id="gov-name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Contoh: Rina Risk" />
-            </div>
-            <div>
-              <label htmlFor="gov-email" className="mb-1 block text-xs font-semibold text-slate-700">
-                Email Internal
-              </label>
-              <Input id="gov-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="rina@ops.nusamart.id" />
-            </div>
-            <div>
-              <label htmlFor="gov-pass" className="mb-1 block text-xs font-semibold text-slate-700">
-                Password Awal (min 8 karakter)
-              </label>
-              <Input id="gov-pass" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="NusaOps#2026" />
-            </div>
-            <div>
-              <label htmlFor="gov-role" className="mb-1 block text-xs font-semibold text-slate-700">
-                Peran RBAC
-              </label>
-              <select
+        <Section title="Staf baru" flush={false}>
+          <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="Nama" htmlFor="gov-name">
+              <Input id="gov-name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Rina Pratama" />
+            </Field>
+            <Field label="Email" htmlFor="gov-email">
+              <Input
+                id="gov-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="rina@ops.nusamart.id"
+              />
+            </Field>
+            <Field label="Password awal" htmlFor="gov-pass">
+              <Input
+                id="gov-pass"
+                type="password"
+                required
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Min. 8 karakter"
+              />
+            </Field>
+            <Field label="Peran" htmlFor="gov-role">
+              <Select
                 id="gov-role"
                 value={role}
                 onChange={(e) => setRole(e.target.value as StaffRole)}
-                className="flex min-h-11 sm:min-h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900"
+                className="w-full"
               >
-                <option value="CS_AGENT">CS_AGENT (Customer Support / Resolution)</option>
-                <option value="TRUST_SAFETY">TRUST_SAFETY (Content Moderator)</option>
-                <option value="FRAUD_RISK">FRAUD_RISK (Fraud & Risk Analyst)</option>
-                <option value="FINANCE_OPS">FINANCE_OPS (Finance & Settlement)</option>
-                <option value="CATEGORY_MERCH">CATEGORY_MERCH (Campaign & Merchandising)</option>
-                <option value="LOGISTICS_OPS">LOGISTICS_OPS (Logistics & Courier Ops)</option>
-                <option value="SUPER_ADMIN">SUPER_ADMIN (System Admin)</option>
-              </select>
-            </div>
-            <div className="sm:col-span-2 lg:col-span-4 flex justify-end gap-2">
+                {ALL_ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {STAFF_ROLE_LABEL[r]}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <div className="flex justify-end gap-2 sm:col-span-2 lg:col-span-4">
               <Button variant="outline" compact onClick={() => setShowAdd(false)}>
                 Batal
               </Button>
               <Button type="submit" compact disabled={saving}>
-                {saving ? "Menyimpan..." : "Buat Akun Staf"}
+                {saving ? "Menyimpan..." : "Simpan"}
               </Button>
             </div>
           </form>
-        </Panel>
+        </Section>
       )}
 
-      <Panel className="overflow-hidden">
-        <div className="border-b border-slate-200 px-4 py-3">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-            Akun Karyawan Internal ({staffList.length})
-          </h2>
-        </div>
-        {loading ? (
-          <div role="status" className="p-6 text-center text-xs text-slate-600">
-            Memuat data staf...
-          </div>
+      <Section title="Staf internal" count={staffList.length}>
+        {loading && staffList.length === 0 ? (
+          <LoadingRows rows={6} />
+        ) : staffList.length === 0 ? (
+          <EmptyState message="Belum ada staf" />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] text-slate-600">
+          <TableWrap>
+            <table className="ops-table">
+              <thead>
                 <tr>
-                  <th className="px-4 py-2.5 font-semibold">Staff ID</th>
-                  <th className="px-4 py-2.5 font-semibold">Nama</th>
-                  <th className="px-4 py-2.5 font-semibold">Email</th>
-                  <th className="px-4 py-2.5 font-semibold">Peran</th>
-                  <th className="px-4 py-2.5 font-semibold">Dashboard</th>
-                  <th className="px-4 py-2.5 font-semibold">Status</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Kontrol Akses</th>
+                  <th>Nama</th>
+                  <th>Email</th>
+                  <th>Peran</th>
+                  <th>Status</th>
+                  <th className="num">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {staffList.map((s) => (
-                  <tr key={s.id}>
-                    <td className="px-4 py-2.5 font-mono text-slate-700">{s.id}</td>
-                    <td className="px-4 py-2.5 font-medium text-slate-950">{s.name}</td>
-                    <td className="px-4 py-2.5 font-mono text-slate-600">{s.email}</td>
-                    <td className="px-4 py-2.5">
-                      <StatusTag tone="blue">{s.role}</StatusTag>
-                    </td>
-                    <td className="px-4 py-2.5 font-mono text-[11px] text-slate-600">
-                      {(s.allowed_dashboards ?? []).join(", ") || "-"}
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <StatusTag tone={s.active ? "slate" : "red"}>{s.active ? "ACTIVE" : "REVOKED"}</StatusTag>
-                    </td>
-                    <td className="px-4 py-2.5 text-right">
-                      <Button
-                        variant={s.active ? "danger" : "outline"}
-                        compact
-                        disabled={s.id === currentStaffId}
-                        onClick={() => void onToggleActive(s.id, !s.active)}
-                      >
-                        {s.id === currentStaffId ? "Sesi Aktif" : s.active ? "Cabut Akses" : "Aktifkan"}
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
+              <tbody>
+                {staffList.map((s) => {
+                  const isSelf = s.id === currentStaffId;
+                  return (
+                    <tr key={s.id}>
+                      <td className="strong">
+                        {s.name}
+                        {isSelf && <span className="ml-2 text-[11px] font-normal text-faint">Anda</span>}
+                      </td>
+                      <td className="id">{s.email}</td>
+                      <td className="text-ink-2">{STAFF_ROLE_LABEL[s.role]}</td>
+                      <td>
+                        <StateBadge domain="account" value={s.active ? "ACTIVE" : "REVOKED"} />
+                      </td>
+                      <td className="text-right">
+                        <Button
+                          variant={s.active ? "danger" : "outline"}
+                          compact
+                          disabled={isSelf}
+                          onClick={() => setPendingToggle(s)}
+                        >
+                          {s.active ? "Cabut akses" : "Aktifkan"}
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
         )}
-      </Panel>
+      </Section>
 
-      <Panel className="overflow-hidden">
-        <div className="border-b border-slate-200 px-4 py-3">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">Matriks Hak Akses (7 Internal RBAC Roles)</h2>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-200 bg-slate-50 text-[11px] text-slate-600">
+      <Section title="Matriks akses" count={ALL_ROLES.length}>
+        <TableWrap>
+          <table className="ops-table">
+            <thead>
               <tr>
-                <th className="px-4 py-2.5 font-semibold">Kapabilitas Endpoint</th>
+                <th>Kapabilitas</th>
                 {ALL_ROLES.map((r) => (
-                  <th key={r} className="px-3 py-2.5 text-center font-mono font-semibold whitespace-nowrap">
-                    {r}
+                  <th key={r} className="!text-center">
+                    {STAFF_ROLE_LABEL[r]}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {RBAC_MATRIX.map((row) => (
                 <tr key={row.capability}>
-                  <td className="px-4 py-2.5 font-medium text-slate-900">{row.capability}</td>
+                  <td className="strong">{row.capability}</td>
                   {ALL_ROLES.map((r) => (
-                    <td key={r} className="px-3 py-2.5 text-center font-mono">
-                      <StatusTag tone={row[r] ? "blue" : "slate"}>{row[r] ? "ALLOW" : "DENY"}</StatusTag>
+                    <td key={r} className="text-center">
+                      {row[r] ? (
+                        <Check className="mx-auto h-3.5 w-3.5 text-ok" aria-label="Diizinkan" />
+                      ) : (
+                        <Minus className="mx-auto h-3.5 w-3.5 text-line-strong" aria-label="Tidak diizinkan" />
+                      )}
                     </td>
                   ))}
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
-      </Panel>
-    </section>
+        </TableWrap>
+      </Section>
+
+      <ConfirmDialog
+        open={Boolean(pendingToggle)}
+        title={pendingToggle?.active ? `Cabut akses ${pendingToggle.name}?` : `Aktifkan ${pendingToggle?.name ?? ""}?`}
+        message={
+          pendingToggle?.active
+            ? `Sesi ${pendingToggle.email} tidak lagi bisa mengakses konsol internal.`
+            : `${pendingToggle?.email ?? ""} dapat kembali masuk dengan peran ${pendingToggle ? STAFF_ROLE_LABEL[pendingToggle.role] : ""}.`
+        }
+        confirmLabel={pendingToggle?.active ? "Cabut akses" : "Aktifkan"}
+        destructive={Boolean(pendingToggle?.active)}
+        onCancel={() => setPendingToggle(null)}
+        onConfirm={() => {
+          const target = pendingToggle;
+          setPendingToggle(null);
+          if (target) void onToggleActive(target.id, !target.active);
+        }}
+      />
+    </div>
   );
 }

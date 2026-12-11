@@ -1,16 +1,48 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: #f7f7f8;
+  --color-surface: #ffffff;
+  --color-subtle: #f4f4f6;
+  --color-hover: #fafafb;
+  --color-line: #e7e7eb;
+  --color-line-strong: #d5d5db;
+
+  --color-ink: #0c0c10;
+  --color-ink-2: #34343d;
+  --color-muted: #6f6f7a;
+  --color-faint: #a3a3ad;
+
+  --color-accent: #0b7a4b;
+  --color-accent-soft: #e9f6ef;
+
+  --color-ok: #137a47;
+  --color-info: #2556c4;
+  --color-warn: #a66300;
+  --color-danger: #c42f29;
+}
+
 @layer base {
   html {
-    font-family: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.45;
+    font-feature-settings: "ss01", "cv11";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    color: #101828;
-    background-color: #f8f9fb;
+    color: var(--color-ink);
+    background-color: var(--color-canvas);
   }
 
-  code, pre, .font-mono {
-    font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  code,
+  pre,
+  .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
   }
 
   a[href],
@@ -20,7 +52,62 @@
   }
 
   :focus-visible {
-    outline: 2px solid #101828;
-    outline-offset: 2px;
+    outline: 2px solid var(--color-ink);
+    outline-offset: 1px;
+  }
+
+  ::selection {
+    background: #d9efe3;
+  }
+}
+
+@layer components {
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ops-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 13px;
+  }
+  .ops-table thead th {
+    height: 34px;
+    padding: 0 16px;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--color-muted);
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-line);
+    white-space: nowrap;
+  }
+  .ops-table tbody td {
+    height: 44px;
+    padding: 0 16px;
+    color: var(--color-ink-2);
+    border-bottom: 1px solid var(--color-line);
+    white-space: nowrap;
+  }
+  .ops-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .ops-table tbody tr:hover td {
+    background: var(--color-hover);
+  }
+  .ops-table .num {
+    text-align: right;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .ops-table .id {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--color-muted);
+  }
+  .ops-table .strong {
+    color: var(--color-ink);
+    font-weight: 500;
   }
 }

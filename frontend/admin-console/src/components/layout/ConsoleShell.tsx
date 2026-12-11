@@ -1,22 +1,34 @@
-import React, { useEffect, useState } from "react";
-import { NavLink, useLocation } from "react-router-dom";
-import { Menu, RefreshCw, X } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import {
+  Activity,
+  KeyRound,
+  Landmark,
+  LayoutDashboard,
+  LifeBuoy,
+  LogOut,
+  Menu,
+  RefreshCw,
+  ScrollText,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  Tags,
+  Truck,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import type { Staff, StaffRole } from "../../domain/types";
-import { Button } from "../ui/primitives";
+import { STAFF_ROLE_LABEL } from "../../utils/labels";
 
 interface ConsoleShellProps {
   staff: Staff;
   refreshing: boolean;
+  lastSyncedAt?: Date | null;
+  badges?: Record<string, number>;
   onRefresh: () => void;
   onLogout: () => void;
   children: React.ReactNode;
-}
-
-interface RoleMeta {
-  brand: string;
-  host: string;
-  dotColor: string;
-  badgeText: string;
 }
 
 export const ROLE_HOME_ROUTE: Record<StaffRole, string> = {
@@ -29,267 +41,330 @@ export const ROLE_HOME_ROUTE: Record<StaffRole, string> = {
   LOGISTICS_OPS: "/logistics",
 };
 
-// Restrained enterprise indicator colors on a unified neutral rail (Stripe/Linear ops aesthetic).
-const ROLE_META: Record<StaffRole, RoleMeta> = {
-  SUPER_ADMIN: {
-    brand: "IAM & Governance",
-    host: "iam.ops.nusamart.id",
-    dotColor: "#111827",
-    badgeText: "SUPER_ADMIN",
-  },
-  CS_AGENT: {
-    brand: "Pusat Resolusi",
-    host: "resolution.ops.nusamart.id",
-    dotColor: "#0284C7",
-    badgeText: "CS_AGENT",
-  },
-  TRUST_SAFETY: {
-    brand: "Trust & Safety",
-    host: "trust.ops.nusamart.id",
-    dotColor: "#D97706",
-    badgeText: "TRUST_SAFETY",
-  },
-  FRAUD_RISK: {
-    brand: "Fraud & Risk",
-    host: "risk.ops.nusamart.id",
-    dotColor: "#DC2626",
-    badgeText: "FRAUD_RISK",
-  },
-  FINANCE_OPS: {
-    brand: "Finance & Settlement",
-    host: "finance.ops.nusamart.id",
-    dotColor: "#059669",
-    badgeText: "FINANCE_OPS",
-  },
-  CATEGORY_MERCH: {
-    brand: "Merchandising",
-    host: "merch.ops.nusamart.id",
-    dotColor: "#4F46E5",
-    badgeText: "CATEGORY_MERCH",
-  },
-  LOGISTICS_OPS: {
-    brand: "Logistics Ops",
-    host: "logistics.ops.nusamart.id",
-    dotColor: "#0D9488",
-    badgeText: "LOGISTICS_OPS",
-  },
+interface NavItem {
+  to: string;
+  text: string;
+  icon: LucideIcon;
+  end?: boolean;
+}
+
+const NAV: Record<string, NavItem> = {
+  overview: { to: "/", text: "Overview", icon: LayoutDashboard, end: true },
+  orders: { to: "/orders", text: "Resolusi", icon: LifeBuoy },
+  moderation: { to: "/moderation", text: "Moderasi", icon: ShieldCheck },
+  fraud: { to: "/fraud", text: "Fraud & Risk", icon: ShieldAlert },
+  finance: { to: "/finance", text: "Finance", icon: Landmark },
+  merch: { to: "/merchandising", text: "Merchandising", icon: Tags },
+  logistics: { to: "/logistics", text: "Logistik", icon: Truck },
+  governance: { to: "/governance", text: "Akses & Peran", icon: KeyRound },
+  audit: { to: "/audit", text: "Audit Log", icon: ScrollText },
+  monitor: { to: "/monitor", text: "Status Layanan", icon: Activity },
 };
 
-const routeTitles: Record<string, string> = {
-  "/": "Executive Overview",
-  "/monitor": "System Health & Latency",
-  "/moderation": "Content Moderation",
-  "/orders": "Dispute Resolution & Orders",
-  "/fraud": "Fraud & Risk Radar",
-  "/finance": "Finance & Settlement Ledger",
-  "/merchandising": "Category & Campaign Studio",
-  "/logistics": "Logistics & Courier SLA",
-  "/governance": "Staff & RBAC Governance",
-  "/audit": "Append-Only Audit Trail",
+const ROLE_NAV: Record<StaffRole, Array<{ label?: string; items: NavItem[] }>> = {
+  SUPER_ADMIN: [
+    { items: [NAV.overview] },
+    {
+      label: "Operasi",
+      items: [NAV.orders, NAV.moderation, NAV.fraud, NAV.finance, NAV.merch, NAV.logistics],
+    },
+    { label: "Admin", items: [NAV.governance, NAV.audit, NAV.monitor] },
+  ],
+  CS_AGENT: [{ items: [NAV.orders, NAV.monitor] }],
+  TRUST_SAFETY: [{ items: [NAV.moderation, NAV.monitor] }],
+  FRAUD_RISK: [{ items: [NAV.fraud, NAV.monitor] }],
+  FINANCE_OPS: [{ items: [NAV.finance, NAV.monitor] }],
+  CATEGORY_MERCH: [{ items: [NAV.merch, NAV.monitor] }],
+  LOGISTICS_OPS: [{ items: [NAV.logistics, NAV.monitor] }],
 };
 
-export function ConsoleShell({ staff, refreshing, onRefresh, onLogout, children }: ConsoleShellProps) {
+const initialsOf = (name: string) =>
+  name
+    .replace(/\(.*?\)/g, "")
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((s) => s[0]?.toUpperCase() ?? "")
+    .join("");
+
+export function ConsoleShell({
+  staff,
+  refreshing,
+  lastSyncedAt,
+  badges = {},
+  onRefresh,
+  onLogout,
+  children,
+}: ConsoleShellProps) {
   const location = useLocation();
+  const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
+
+  const groups = ROLE_NAV[staff.role];
+  const flatItems = useMemo(() => groups.flatMap((g) => g.items), [groups]);
+  const current = flatItems.find((i) => (i.end ? location.pathname === i.to : location.pathname.startsWith(i.to)));
 
   useEffect(() => {
     setMenuOpen(false);
+    setUserMenuOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
-    if (!menuOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuOpen(false);
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+        setUserMenuOpen(false);
+        setPaletteOpen(false);
+      }
+    };
+    const onDoc = (e: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) setUserMenuOpen(false);
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [menuOpen]);
+    document.addEventListener("mousedown", onDoc);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onDoc);
+    };
+  }, []);
 
-  const meta = ROLE_META[staff.role];
-  const role = staff.role;
+  const sidebar = (
+    <div className="flex h-full flex-col border-r border-line bg-surface">
+      <div className="flex h-12 items-center gap-2.5 border-b border-line px-4">
+        <span className="flex h-6 w-6 items-center justify-center rounded-[5px] bg-ink text-[12px] font-bold text-white">
+          N
+        </span>
+        <span className="text-[13px] font-semibold tracking-[-0.01em] text-ink">NusaMart</span>
+        <span className="text-[13px] text-faint">Ops</span>
+      </div>
 
-  const navGroups: Array<{ label: string; items: Array<{ to: string; text: string; end: boolean }> }> = [];
-
-  if (role === "SUPER_ADMIN") {
-    navGroups.push(
-      {
-        label: "Control Plane",
-        items: [
-          { to: "/governance", text: "Governance & RBAC", end: false },
-          { to: "/audit", text: "Audit Trail", end: false },
-          { to: "/monitor", text: "System Health", end: false },
-          { to: "/", text: "Overview", end: true },
-        ],
-      },
-      {
-        label: "Division Consoles",
-        items: [
-          { to: "/orders", text: "Pusat Resolusi (CS)", end: false },
-          { to: "/moderation", text: "Trust & Safety", end: false },
-          { to: "/fraud", text: "Fraud & Risk", end: false },
-          { to: "/finance", text: "Finance & Settlement", end: false },
-          { to: "/merchandising", text: "Merchandising", end: false },
-          { to: "/logistics", text: "Logistics & Courier", end: false },
-        ],
-      }
-    );
-  } else if (role === "CS_AGENT") {
-    navGroups.push({
-      label: "Pusat Resolusi",
-      items: [
-        { to: "/orders", text: "Sengketa & Pesanan", end: false },
-        { to: "/monitor", text: "System Health", end: false },
-      ],
-    });
-  } else if (role === "TRUST_SAFETY") {
-    navGroups.push({
-      label: "Moderation Queue",
-      items: [
-        { to: "/moderation", text: "Moderasi Produk", end: false },
-        { to: "/monitor", text: "System Health", end: false },
-      ],
-    });
-  } else if (role === "FRAUD_RISK") {
-    navGroups.push({
-      label: "Risk Operations",
-      items: [
-        { to: "/fraud", text: "Fraud & Risk Radar", end: false },
-        { to: "/monitor", text: "System Health", end: false },
-      ],
-    });
-  } else if (role === "FINANCE_OPS") {
-    navGroups.push({
-      label: "Treasury & Settlement",
-      items: [
-        { to: "/finance", text: "Escrow & Settlement", end: false },
-        { to: "/monitor", text: "System Health", end: false },
-      ],
-    });
-  } else if (role === "CATEGORY_MERCH") {
-    navGroups.push({
-      label: "Merchandising",
-      items: [
-        { to: "/merchandising", text: "Kurasi & Campaign", end: false },
-        { to: "/monitor", text: "System Health", end: false },
-      ],
-    });
-  } else if (role === "LOGISTICS_OPS") {
-    navGroups.push({
-      label: "Courier Ops",
-      items: [
-        { to: "/logistics", text: "SLA Kurir & Resi", end: false },
-        { to: "/monitor", text: "System Health", end: false },
-      ],
-    });
-  }
-
-  const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-[#F8F9FB] border-r border-[#E4E7EC] text-[#344054]">
-      <div className="overflow-y-auto">
-        <div className="flex h-13 items-center justify-between border-b border-[#E4E7EC] px-4">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: meta.dotColor }} />
-            <span className="truncate text-xs font-bold tracking-tight text-[#101828]">{meta.brand}</span>
-          </div>
-          <span className="rounded bg-[#EEF2F6] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#475467]">
-            OPS
-          </span>
-        </div>
-
-        <nav aria-label="Navigasi internal console" className="p-3 space-y-5">
-          {navGroups.map((group) => (
-            <div key={group.label}>
-              <div className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-[#667085]">
-                {group.label}
-              </div>
-              <ul className="space-y-0.5">
-                {group.items.map((item) => (
+      <nav aria-label="Navigasi" className="flex-1 overflow-y-auto px-2 py-3">
+        {groups.map((group, gi) => (
+          <div key={gi} className={gi > 0 ? "mt-4" : ""}>
+            {group.label && (
+              <div className="mb-1 px-2.5 text-[11px] font-medium text-faint">{group.label}</div>
+            )}
+            <ul className="space-y-px">
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const badge = badges[item.to];
+                return (
                   <li key={item.to}>
                     <NavLink
                       to={item.to}
                       end={item.end}
                       className={({ isActive }) =>
-                        `flex h-8.5 items-center rounded-md px-2.5 text-xs transition-colors ${
+                        `relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] transition-colors ${
                           isActive
-                            ? "bg-white text-[#101828] font-semibold shadow-[0_1px_2px_rgba(16,24,40,0.06)] ring-1 ring-[#E4E7EC]"
-                            : "text-[#475467] font-medium hover:bg-[#EEF2F6]/70 hover:text-[#101828]"
+                            ? "bg-subtle font-medium text-ink before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[2px] before:rounded-full before:bg-accent"
+                            : "text-muted hover:bg-hover hover:text-ink"
                         }`
                       }
                     >
-                      {item.text}
+                      <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                      <span className="flex-1 truncate">{item.text}</span>
+                      {badge ? (
+                        <span className="min-w-5 rounded px-1 text-center font-mono text-[11px] font-medium text-danger">
+                          {badge}
+                        </span>
+                      ) : null}
                     </NavLink>
                   </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </nav>
-      </div>
-
-      <div className="border-t border-[#E4E7EC] p-3 space-y-2 bg-white">
-        <div className="px-1">
-          <div className="truncate text-xs font-semibold text-[#101828]">{staff.name}</div>
-          <div className="mt-0.5 flex items-center justify-between gap-2 font-mono text-[10px] text-[#667085]">
-            <span>{staff.id}</span>
-            <span className="font-semibold text-[#344054]">{meta.badgeText}</span>
+                );
+              })}
+            </ul>
           </div>
-        </div>
+        ))}
+      </nav>
+
+      <div ref={userMenuRef} className="relative border-t border-line p-2">
+        {userMenuOpen && (
+          <div className="absolute bottom-full left-2 right-2 mb-1 overflow-hidden rounded-lg border border-line bg-surface shadow-[0_8px_24px_rgba(12,12,16,0.12)]">
+            <div className="border-b border-line px-3 py-2.5">
+              <div className="truncate text-[12px] text-muted">{staff.email}</div>
+            </div>
+            <button
+              type="button"
+              onClick={onLogout}
+              className="flex h-9 w-full items-center gap-2 px-3 text-[13px] text-ink-2 hover:bg-subtle"
+            >
+              <LogOut className="h-4 w-4" strokeWidth={1.75} />
+              Keluar
+            </button>
+          </div>
+        )}
         <button
           type="button"
-          onClick={onLogout}
-          className="flex h-8 w-full items-center justify-center rounded-md border border-[#D0D5DD] bg-white text-xs font-medium text-[#344054] hover:bg-[#F9FAFB]"
+          onClick={() => setUserMenuOpen((v) => !v)}
+          className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-subtle"
         >
-          Keluar Sesi
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-white">
+            {initialsOf(staff.name) || "OP"}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[13px] font-medium text-ink">{staff.name}</span>
+            <span className="block truncate text-[11px] text-muted">
+              {staff.name.toLowerCase() === STAFF_ROLE_LABEL[staff.role].toLowerCase()
+                ? staff.email
+                : STAFF_ROLE_LABEL[staff.role]}
+            </span>
+          </span>
         </button>
       </div>
     </div>
   );
 
   return (
-    <div className="flex min-h-screen bg-[#F8F9FB] text-[#101828]">
-      <aside className="hidden lg:block lg:w-60 lg:shrink-0 sticky top-0 h-screen">{sidebarContent}</aside>
+    <div className="flex min-h-screen bg-canvas text-ink">
+      <aside className="sticky top-0 hidden h-screen w-56 shrink-0 lg:block">{sidebar}</aside>
 
       {menuOpen && (
-        <div role="dialog" aria-modal="true" aria-label="Menu navigasi" className="fixed inset-0 z-40 flex lg:hidden">
-          <div className="w-64 max-w-[80vw] h-full shadow-xl">{sidebarContent}</div>
-          <div className="flex-1 bg-[#101828]/30 p-3 flex justify-end items-start">
-            <Button variant="outline" compact onClick={() => setMenuOpen(false)} aria-label="Tutup menu">
-              <X aria-hidden="true" className="h-4 w-4" />
-            </Button>
-          </div>
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-40 flex lg:hidden">
+          <div className="h-full w-60 max-w-[80vw]">{sidebar}</div>
+          <button
+            type="button"
+            aria-label="Tutup menu"
+            onClick={() => setMenuOpen(false)}
+            className="flex-1 bg-ink/30"
+          />
         </div>
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-13 items-center justify-between gap-3 border-b border-[#E4E7EC] bg-white px-4 sm:px-6">
-          <div className="flex items-center gap-3 min-w-0">
-            <Button
-              variant="ghost"
-              compact
-              className="lg:hidden"
+        <header className="sticky top-0 z-20 flex h-12 items-center justify-between gap-3 border-b border-line bg-surface/95 px-4 backdrop-blur sm:px-6">
+          <div className="flex min-w-0 items-center gap-2">
+            <button
+              type="button"
               onClick={() => setMenuOpen(true)}
-              aria-label="Buka menu navigasi"
+              aria-label="Buka menu"
+              className="-ml-1 flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-subtle lg:hidden"
             >
-              <Menu aria-hidden="true" className="h-4 w-4" />
-            </Button>
-            <span className="truncate text-sm font-semibold text-[#101828]">
-              {routeTitles[location.pathname] ?? meta.brand}
-            </span>
-            <span className="hidden sm:inline-flex items-center gap-1.5 rounded bg-[#F2F4F7] px-2 py-0.5 font-mono text-[11px] text-[#475467]">
-              <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: meta.dotColor }} />
-              {meta.host}
-            </span>
+              <Menu className="h-4 w-4" />
+            </button>
+            <span className="hidden text-[13px] text-faint sm:inline">{STAFF_ROLE_LABEL[staff.role]}</span>
+            <span className="hidden text-faint sm:inline">/</span>
+            <span className="truncate text-[13px] font-medium text-ink">{current?.text ?? "Ops"}</span>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <Button variant="outline" compact onClick={onRefresh} disabled={refreshing} className="whitespace-nowrap">
-              <RefreshCw aria-hidden="true" className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
-              <span>Sync</span>
-            </Button>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              className="hidden h-8 w-56 items-center gap-2 rounded-md border border-line bg-canvas px-2.5 text-[13px] text-faint transition-colors hover:border-line-strong md:flex"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span className="flex-1 text-left">Cari halaman</span>
+              <kbd className="rounded border border-line bg-surface px-1 font-mono text-[10px] text-muted">⌘K</kbd>
+            </button>
+            {lastSyncedAt && (
+              <span className="hidden font-mono text-[11px] text-faint sm:inline">
+                {lastSyncedAt.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={refreshing}
+              aria-label="Sinkronkan data"
+              title="Sinkronkan data"
+              className="flex h-8 w-8 items-center justify-center rounded-md border border-line text-muted transition-colors hover:bg-subtle hover:text-ink disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+            </button>
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-6xl w-full mx-auto">{children}</main>
+        <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-6">{children}</main>
+      </div>
+
+      {paletteOpen && (
+        <CommandPalette
+          items={flatItems}
+          onClose={() => setPaletteOpen(false)}
+          onSelect={(to) => {
+            setPaletteOpen(false);
+            navigate(to);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function CommandPalette({
+  items,
+  onClose,
+  onSelect,
+}: {
+  items: NavItem[];
+  onClose: () => void;
+  onSelect: (to: string) => void;
+}) {
+  const [q, setQ] = useState("");
+  const [idx, setIdx] = useState(0);
+  const filtered = items.filter((i) => i.text.toLowerCase().includes(q.trim().toLowerCase()));
+
+  return (
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-start justify-center bg-ink/25 px-4 pt-[14vh]" onMouseDown={onClose}>
+      <div
+        className="w-full max-w-md overflow-hidden rounded-lg border border-line bg-surface shadow-[0_24px_64px_rgba(12,12,16,0.22)]"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center gap-2 border-b border-line px-3">
+          <Search className="h-4 w-4 text-faint" />
+          <input
+            autoFocus
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setIdx(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setIdx((i) => Math.min(filtered.length - 1, i + 1));
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setIdx((i) => Math.max(0, i - 1));
+              } else if (e.key === "Enter" && filtered[idx]) {
+                onSelect(filtered[idx].to);
+              }
+            }}
+            placeholder="Ke halaman…"
+            className="h-11 flex-1 bg-transparent text-[14px] text-ink placeholder:text-faint focus:outline-none"
+          />
+          <button type="button" onClick={onClose} aria-label="Tutup" className="text-faint hover:text-ink">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <ul className="max-h-72 overflow-y-auto p-1.5">
+          {filtered.length === 0 && <li className="px-3 py-6 text-center text-[13px] text-muted">Tidak ditemukan</li>}
+          {filtered.map((item, i) => {
+            const Icon = item.icon;
+            return (
+              <li key={item.to}>
+                <button
+                  type="button"
+                  onMouseEnter={() => setIdx(i)}
+                  onClick={() => onSelect(item.to)}
+                  className={`flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-[13px] ${
+                    i === idx ? "bg-subtle text-ink" : "text-ink-2"
+                  }`}
+                >
+                  <Icon className="h-4 w-4 text-muted" strokeWidth={1.75} />
+                  {item.text}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </div>
   );

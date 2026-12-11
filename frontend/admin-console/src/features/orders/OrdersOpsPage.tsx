@@ -1,6 +1,19 @@
+import { useMemo, useState } from "react";
 import type { Order, Payment, StaffRole } from "../../domain/types";
-import { formatIDR, formatTimestamp } from "../../utils/format";
-import { Button, Panel, StatusTag } from "../../components/ui/primitives";
+import { formatIDR, formatIDRCompact, formatTimestamp } from "../../utils/format";
+import { STAFF_ROLE_LABEL } from "../../utils/labels";
+import { Button, StatusTag } from "../../components/ui/primitives";
+import {
+  ConfirmDialog,
+  EmptyState,
+  LoadingRows,
+  MetricStrip,
+  PageHeader,
+  Section,
+  Segmented,
+  StateBadge,
+  TableWrap,
+} from "../../components/ui/ops";
 
 interface OrdersOpsPageProps {
   role: StaffRole;
@@ -10,92 +23,154 @@ interface OrdersOpsPageProps {
   onOverrideStatus: (orderId: string, nextStatus: string) => Promise<void>;
 }
 
+type StatusFilter = "ALL" | "DISPUTED" | "PROCESSING" | "COMPLETED" | "CANCELLED";
+
 export function OrdersOpsPage({ role, orders, payments, loading, onOverrideStatus }: OrdersOpsPageProps) {
+  const [filter, setFilter] = useState<StatusFilter>("ALL");
+  const [busyId, setBusyId] = useState("");
+  const [pendingCancel, setPendingCancel] = useState<Order | null>(null);
   const canIntervene = role === "SUPER_ADMIN" || role === "CS_AGENT";
 
-  return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-bold tracking-tight text-[#101828]">Resolusi &amp; Pesanan</h1>
-        {!canIntervene && <StatusTag tone="amber">Read-only ({role})</StatusTag>}
-      </div>
+  const paymentByOrder = useMemo(() => new Map(payments.map((p) => [p.order_id, p])), [payments]);
 
-      <Panel className="overflow-hidden">
-        {loading ? (
-          <div role="status" className="p-6 text-center text-xs text-slate-600">
-            Memuat data pesanan...
-          </div>
-        ) : orders.length === 0 ? (
-          <div className="p-8 text-center text-xs text-slate-600">Belum ada transaksi pesanan tercatat di sistem.</div>
+  const filtered = useMemo(
+    () => (filter === "ALL" ? orders : orders.filter((o) => o.status === filter)),
+    [orders, filter],
+  );
+
+  const disputed = orders.filter((o) => o.status === "DISPUTED").length;
+  const active = orders.filter((o) => o.status === "PROCESSING" || o.status === "SHIPPED").length;
+  const totalValue = orders.reduce((s, o) => s + o.total_price_idr, 0);
+
+  const runOverride = async (orderId: string, nextStatus: string) => {
+    setBusyId(orderId);
+    try {
+      await onOverrideStatus(orderId, nextStatus);
+    } finally {
+      setBusyId("");
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="Resolusi & pesanan"
+        actions={
+          <>
+            {!canIntervene && <StatusTag tone="neutral">Hanya baca · {STAFF_ROLE_LABEL[role]}</StatusTag>}
+            <Segmented<StatusFilter>
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { value: "ALL", label: "Semua" },
+                { value: "DISPUTED", label: "Sengketa" },
+                { value: "PROCESSING", label: "Diproses" },
+                { value: "COMPLETED", label: "Selesai" },
+                { value: "CANCELLED", label: "Batal" },
+              ]}
+            />
+          </>
+        }
+      />
+
+      <MetricStrip
+        items={[
+          { label: "Total pesanan", value: String(orders.length), onClick: () => setFilter("ALL") },
+          {
+            label: "Sengketa terbuka",
+            value: String(disputed),
+            deltaTone: disputed > 0 ? "down" : "neutral",
+            onClick: () => setFilter("DISPUTED"),
+          },
+          { label: "Sedang diproses", value: String(active), onClick: () => setFilter("PROCESSING") },
+          { label: "Nilai transaksi", value: formatIDRCompact(totalValue) },
+        ]}
+      />
+
+      <Section title="Pesanan" count={filtered.length}>
+        {loading && orders.length === 0 ? (
+          <LoadingRows rows={5} />
+        ) : filtered.length === 0 ? (
+          <EmptyState message="Tidak ada pesanan" />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] text-slate-600">
+          <TableWrap>
+            <table className="ops-table">
+              <thead>
                 <tr>
-                  <th className="px-4 py-2.5 font-semibold">Order ID</th>
-                  <th className="px-4 py-2.5 font-semibold">Customer</th>
-                  <th className="px-4 py-2.5 font-semibold">Item</th>
-                  <th className="px-4 py-2.5 font-semibold">Order Status</th>
-                  <th className="px-4 py-2.5 font-semibold">Escrow</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Nominal</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Dibuat</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Resolusi</th>
+                  <th>Order</th>
+                  <th>Pembeli</th>
+                  <th>Produk</th>
+                  <th>Status</th>
+                  <th>Escrow</th>
+                  <th className="num">Total</th>
+                  <th className="num">Dibuat</th>
+                  {canIntervene && <th className="num">Aksi</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {orders.map((o) => {
-                  const pay = payments.find((p) => p.order_id === o.id);
+              <tbody>
+                {filtered.map((o) => {
+                  const pay = paymentByOrder.get(o.id);
+                  const isBusy = busyId === o.id;
                   return (
-                    <tr key={o.id} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-2.5 font-mono font-medium text-slate-900">{o.id}</td>
-                      <td className="px-4 py-2.5 font-mono text-slate-600">{o.buyer_id}</td>
-                      <td className="px-4 py-2.5 text-slate-900">
-                        {o.product_name} (x{o.quantity})
+                    <tr key={o.id}>
+                      <td className="id">{o.id}</td>
+                      <td className="id">{o.buyer_id}</td>
+                      <td className="strong max-w-[220px] truncate">
+                        {o.product_name}
+                        {o.quantity > 1 && <span className="ml-1 font-mono text-[12px] text-faint">×{o.quantity}</span>}
                       </td>
-                      <td className="px-4 py-2.5">
-                        <StatusTag tone={o.status === "CANCELLED" ? "red" : o.status === "PENDING_PAYMENT" ? "amber" : "blue"}>
-                          {o.status}
-                        </StatusTag>
+                      <td>
+                        <StateBadge domain="order" value={o.status} />
                       </td>
-                      <td className="px-4 py-2.5">
-                        <StatusTag tone={pay?.escrow_status === "HELD_IN_ESCROW" ? "blue" : "slate"}>
-                          {pay?.escrow_status ?? "UNPAID"}
-                        </StatusTag>
+                      <td>
+                        <StateBadge domain="escrow" value={pay?.escrow_status ?? "WAITING_PAYMENT"} />
                       </td>
-                      <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-900">
-                        {formatIDR(pay?.amount_idr ?? o.total_price_idr)}
-                      </td>
-                      <td className="px-4 py-2.5 text-right font-mono text-slate-600">
-                        {formatTimestamp(o.created_at)}
-                      </td>
-                      <td className="px-4 py-2.5 text-right">
-                        <div className="inline-flex gap-1.5">
-                          <Button
-                            variant="outline"
-                            compact
-                            disabled={!canIntervene || o.status === "COMPLETED"}
-                            onClick={() => void onOverrideStatus(o.id, "COMPLETED")}
-                          >
-                            Selesaikan
-                          </Button>
-                          <Button
-                            variant="danger"
-                            compact
-                            disabled={!canIntervene || o.status === "CANCELLED"}
-                            onClick={() => void onOverrideStatus(o.id, "CANCELLED")}
-                          >
-                            Batalkan
-                          </Button>
-                        </div>
-                      </td>
+                      <td className="num text-ink">{formatIDR(pay?.amount_idr ?? o.total_price_idr)}</td>
+                      <td className="num text-[12px] text-muted">{formatTimestamp(o.created_at)}</td>
+                      {canIntervene && (
+                        <td className="text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <Button
+                              variant="outline"
+                              compact
+                              disabled={isBusy || o.status === "COMPLETED"}
+                              onClick={() => void runOverride(o.id, "COMPLETED")}
+                            >
+                              Selesaikan
+                            </Button>
+                            <Button
+                              variant="danger"
+                              compact
+                              disabled={isBusy || o.status === "CANCELLED"}
+                              onClick={() => setPendingCancel(o)}
+                            >
+                              Batalkan
+                            </Button>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
         )}
-      </Panel>
-    </section>
+      </Section>
+
+      <ConfirmDialog
+        open={Boolean(pendingCancel)}
+        title={`Batalkan ${pendingCancel?.id ?? ""}?`}
+        message={`Pesanan ${pendingCancel?.product_name ?? ""} akan dibatalkan dan dicatat ke audit log.`}
+        confirmLabel="Batalkan pesanan"
+        destructive
+        onCancel={() => setPendingCancel(null)}
+        onConfirm={() => {
+          const target = pendingCancel;
+          setPendingCancel(null);
+          if (target) void runOverride(target.id, "CANCELLED");
+        }}
+      />
+    </div>
   );
 }

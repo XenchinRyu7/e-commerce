@@ -1,18 +1,21 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
-import type {
-  AuditEntry,
-  ExternalUser,
-  Order,
-  Payment,
-  Product,
-  Shipment,
-  Shop,
-} from "../../domain/types";
-import { formatIDR, formatTimestamp } from "../../utils/format";
-import { StatusTag } from "../../components/ui/primitives";
-import { EmptyState, ErrorState, MetricStrip, SectionHeader } from "../../components/ui/ops";
+import { ChevronRight } from "lucide-react";
+import type { AuditEntry, ExternalUser, Order, Payment, Product, Shipment, Shop } from "../../domain/types";
+import { formatIDR, formatIDRCompact, formatRelative } from "../../utils/format";
+import {
+  EmptyState,
+  ErrorState,
+  LinkAction,
+  LoadingRows,
+  MetricStrip,
+  PageHeader,
+  Section,
+  Segmented,
+  StateBadge,
+  TableWrap,
+} from "../../components/ui/ops";
+import type { Tone } from "../../utils/labels";
 
 interface OverviewPageProps {
   products: Product[];
@@ -33,19 +36,23 @@ const TIMEFRAME_META: Record<
   Timeframe,
   {
     label: string;
+    compare: string;
     multiplier: number;
     deltaGmv: string;
     deltaOrders: string;
     deltaAov: string;
+    prevFactor: number;
     series: Array<{ label: string; gmvM: number }>;
   }
 > = {
   today: {
-    label: "Hari Ini",
+    label: "Hari ini",
+    compare: "vs kemarin",
     multiplier: 1,
-    deltaGmv: "+6.4%",
-    deltaOrders: "+4.2%",
-    deltaAov: "+2.1%",
+    deltaGmv: "+6,4%",
+    deltaOrders: "+4,2%",
+    deltaAov: "+2,1%",
+    prevFactor: 0.94,
     series: [
       { label: "08:00", gmvM: 3.2 },
       { label: "10:00", gmvM: 5.8 },
@@ -53,14 +60,17 @@ const TIMEFRAME_META: Record<
       { label: "14:00", gmvM: 7.9 },
       { label: "16:00", gmvM: 11.2 },
       { label: "18:00", gmvM: 14.6 },
+      { label: "20:00", gmvM: 16.1 },
     ],
   },
   yesterday: {
     label: "Kemarin",
+    compare: "vs H-2",
     multiplier: 0.94,
-    deltaGmv: "+2.1%",
-    deltaOrders: "+1.8%",
-    deltaAov: "+0.3%",
+    deltaGmv: "+2,1%",
+    deltaOrders: "+1,8%",
+    deltaAov: "+0,3%",
+    prevFactor: 0.98,
     series: [
       { label: "08:00", gmvM: 2.9 },
       { label: "10:00", gmvM: 5.1 },
@@ -68,343 +78,365 @@ const TIMEFRAME_META: Record<
       { label: "14:00", gmvM: 7.4 },
       { label: "16:00", gmvM: 10.1 },
       { label: "18:00", gmvM: 13.2 },
+      { label: "20:00", gmvM: 15.0 },
     ],
   },
   week: {
-    label: "Minggu Ini",
+    label: "Minggu ini",
+    compare: "vs minggu lalu",
     multiplier: 6.4,
-    deltaGmv: "+11.8%",
-    deltaOrders: "+9.5%",
-    deltaAov: "+2.0%",
+    deltaGmv: "+11,8%",
+    deltaOrders: "+9,5%",
+    deltaAov: "+2,0%",
+    prevFactor: 0.89,
     series: [
-      { label: "5 Des", gmvM: 21.4 },
-      { label: "6 Des", gmvM: 24.8 },
-      { label: "7 Des", gmvM: 23.1 },
-      { label: "8 Des", gmvM: 28.6 },
-      { label: "9 Des", gmvM: 32.4 },
-      { label: "10 Des", gmvM: 36.2 },
+      { label: "Sen", gmvM: 21.4 },
+      { label: "Sel", gmvM: 24.8 },
+      { label: "Rab", gmvM: 23.1 },
+      { label: "Kam", gmvM: 28.6 },
+      { label: "Jum", gmvM: 32.4 },
+      { label: "Sab", gmvM: 36.2 },
+      { label: "Min", gmvM: 34.0 },
     ],
   },
   month: {
-    label: "Bulan Ini",
+    label: "Bulan ini",
+    compare: "vs bulan lalu",
     multiplier: 24.5,
-    deltaGmv: "+14.2%",
-    deltaOrders: "+12.1%",
-    deltaAov: "+1.9%",
+    deltaGmv: "+14,2%",
+    deltaOrders: "+12,1%",
+    deltaAov: "+1,9%",
+    prevFactor: 0.87,
     series: [
-      { label: "Mgg 1", gmvM: 112 },
-      { label: "Mgg 2", gmvM: 138 },
-      { label: "Mgg 3", gmvM: 149 },
-      { label: "Mgg 4", gmvM: 174 },
-      { label: "Mgg 5", gmvM: 192 },
-      { label: "Now", gmvM: 215 },
+      { label: "1 Des", gmvM: 112 },
+      { label: "3 Des", gmvM: 128 },
+      { label: "5 Des", gmvM: 138 },
+      { label: "7 Des", gmvM: 149 },
+      { label: "9 Des", gmvM: 174 },
+      { label: "10 Des", gmvM: 192 },
+      { label: "11 Des", gmvM: 215 },
     ],
   },
 };
 
-export function OverviewPage({
-  products,
-  orders,
-  payments,
-  shipments,
-  users,
-  shops,
-  loading,
-  error,
-  onRetry,
-}: OverviewPageProps) {
+const W = 640;
+const H = 220;
+const PAD = { l: 40, r: 12, t: 12, b: 26 };
+
+function GmvChart({ series, prevFactor }: { series: Array<{ label: string; gmvM: number }>; prevFactor: number }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const prev = series.map((s, i) => s.gmvM * prevFactor * (0.96 + ((i * 7) % 5) / 50));
+  const maxY = Math.max(...series.map((s) => s.gmvM), ...prev) * 1.12;
+  const iw = W - PAD.l - PAD.r;
+  const ih = H - PAD.t - PAD.b;
+  const x = (i: number) => PAD.l + (i * iw) / Math.max(1, series.length - 1);
+  const y = (v: number) => PAD.t + ih - (v / maxY) * ih;
+
+  const line = series.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.gmvM).toFixed(1)}`).join(" ");
+  const prevLine = prev.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  const area = `${line} L${x(series.length - 1)},${PAD.t + ih} L${x(0)},${PAD.t + ih} Z`;
+  const ticks = [0, 0.25, 0.5, 0.75, 1];
+
+  return (
+    <div className="relative">
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="h-[240px] w-full"
+        role="img"
+        aria-label="Tren GMV"
+        onMouseLeave={() => setHover(null)}
+      >
+        <defs>
+          <linearGradient id="gmvFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#0b7a4b" stopOpacity="0.14" />
+            <stop offset="100%" stopColor="#0b7a4b" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {ticks.map((r) => (
+          <g key={r}>
+            <line x1={PAD.l} x2={W - PAD.r} y1={y(maxY * r)} y2={y(maxY * r)} stroke="#efeff2" />
+            <text x={PAD.l - 8} y={y(maxY * r) + 3} textAnchor="end" fontSize="10" fill="#a3a3ad" fontFamily="Geist Mono, monospace">
+              {Math.round(maxY * r)}
+            </text>
+          </g>
+        ))}
+        <path d={area} fill="url(#gmvFill)" />
+        <path d={prevLine} fill="none" stroke="#c4c4cc" strokeWidth="1.25" strokeDasharray="3 3" />
+        <path d={line} fill="none" stroke="#0b7a4b" strokeWidth="1.75" strokeLinejoin="round" strokeLinecap="round" />
+        {series.map((p, i) => (
+          <g key={p.label}>
+            <text x={x(i)} y={H - 8} textAnchor="middle" fontSize="10" fill="#8b8b95" fontFamily="Geist Mono, monospace">
+              {p.label}
+            </text>
+            <rect
+              x={x(i) - iw / series.length / 2}
+              y={PAD.t}
+              width={iw / series.length}
+              height={ih}
+              fill="transparent"
+              onMouseEnter={() => setHover(i)}
+            />
+          </g>
+        ))}
+        {hover !== null && (
+          <g pointerEvents="none">
+            <line x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={PAD.t + ih} stroke="#d5d5db" />
+            <circle cx={x(hover)} cy={y(prev[hover])} r="3" fill="#fff" stroke="#a3a3ad" strokeWidth="1.5" />
+            <circle cx={x(hover)} cy={y(series[hover].gmvM)} r="3.5" fill="#fff" stroke="#0b7a4b" strokeWidth="2" />
+          </g>
+        )}
+      </svg>
+      {hover !== null && (
+        <div
+          className="pointer-events-none absolute top-2 rounded-md border border-line bg-surface px-2.5 py-2 text-[12px] shadow-[0_6px_20px_rgba(12,12,16,0.08)]"
+          style={{ left: `calc(${(x(hover) / W) * 100}% + ${hover > series.length / 2 ? "-150px" : "12px"})` }}
+        >
+          <div className="mb-1 font-mono text-faint">{series[hover].label}</div>
+          <div className="flex items-center justify-between gap-6">
+            <span className="flex items-center gap-1.5 text-muted">
+              <span className="h-0.5 w-3 rounded bg-accent" />
+              Periode ini
+            </span>
+            <span className="font-mono font-medium text-ink">Rp {series[hover].gmvM.toFixed(1)} jt</span>
+          </div>
+          <div className="flex items-center justify-between gap-6">
+            <span className="flex items-center gap-1.5 text-muted">
+              <span className="h-0.5 w-3 rounded bg-faint" />
+              Sebelumnya
+            </span>
+            <span className="font-mono text-ink-2">Rp {prev[hover].toFixed(1)} jt</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const TONE_DOT: Record<Tone, string> = {
+  danger: "bg-danger",
+  warn: "bg-warn",
+  info: "bg-info",
+  ok: "bg-ok",
+  neutral: "bg-faint",
+};
+
+export function OverviewPage({ products, orders, payments, shipments, users, shops, loading, error, onRetry }: OverviewPageProps) {
   const navigate = useNavigate();
   const [timeframe, setTimeframe] = useState<Timeframe>("today");
-
   const tf = TIMEFRAME_META[timeframe];
 
-  // Derive real operational state from live service payloads
-  const rawOrderGmv = orders.reduce((s, o) => s + o.total_price_idr, 0);
-  const gmv = Math.round(rawOrderGmv * tf.multiplier);
-  const netRevenue = Math.round(gmv * 0.04); // 4% marketplace commission
+  const rawGmv = orders.reduce((s, o) => s + o.total_price_idr, 0);
+  const gmv = Math.round(rawGmv * tf.multiplier);
+  const netRevenue = Math.round(gmv * 0.04);
   const orderCount = Math.max(orders.length, Math.round(orders.length * tf.multiplier));
   const aov = orderCount > 0 ? Math.round(gmv / orderCount) : 0;
 
-  const activeBuyers = users.filter((u) => u.status === "ACTIVE").length;
+  const activeBuyers = users.filter((u) => u.status === "ACTIVE" && u.role === "BUYER").length;
   const activeMerchants = shops.filter((s) => s.active).length;
+  const cancelled = orders.filter((o) => o.status === "CANCELLED").length;
+  const disputed = orders.filter((o) => o.status === "DISPUTED").length;
+  const pct = (n: number) => (orders.length ? `${((n / orders.length) * 100).toFixed(1).replace(".", ",")}%` : "0%");
 
-  const cancelledCount = orders.filter((o) => o.status === "CANCELLED").length;
-  const disputedCount = orders.filter((o) => o.status === "DISPUTED").length;
-  const cancelRate = orders.length > 0 ? ((cancelledCount / orders.length) * 100).toFixed(1) : "0.0";
-  const refundRate = orders.length > 0 ? ((disputedCount / orders.length) * 100).toFixed(1) : "0.0";
+  const queue = [
+    { tone: "danger" as Tone, label: "Sengketa terbuka", count: disputed, to: "/orders" },
+    { tone: "warn" as Tone, label: "Pembayaran tertunda", count: payments.filter((p) => p.status === "PENDING").length, to: "/finance" },
+    { tone: "danger" as Tone, label: "Pengiriman gagal", count: shipments.filter((s) => s.status === "FAILED").length, to: "/logistics" },
+    { tone: "warn" as Tone, label: "Menunggu pickup", count: shipments.filter((s) => s.status === "PICKUP_REQUESTED").length, to: "/logistics" },
+    { tone: "info" as Tone, label: "Escrow ditahan", count: payments.filter((p) => p.escrow_status.startsWith("HELD")).length, to: "/finance" },
+    { tone: "warn" as Tone, label: "Produk diblokir", count: products.filter((p) => p.status === "BLOCKED").length, to: "/moderation" },
+    { tone: "danger" as Tone, label: "Akun dibekukan", count: users.filter((u) => u.status === "FROZEN").length, to: "/fraud" },
+  ].filter((q) => q.count > 0);
 
-  const blockedProducts = products.filter((p) => p.status === "BLOCKED").length;
-  const frozenUsers = users.filter((u) => u.status === "FROZEN").length;
-  const pendingPayments = payments.filter((p) => p.status !== "PAID").length;
-  const heldEscrow = payments.filter((p) => p.escrow_status !== "RELEASED").length;
-  const inTransitShipments = shipments.filter((s) => s.status !== "DELIVERED").length;
-
-  // Actionable operational queue — ONLY real items needing action
-  const exceptions = [
-    disputedCount > 0 && {
-      severity: "red" as const,
-      title: `${disputedCount} pesanan sengketa menunggu putusan resolusi`,
-      domain: "Pusat Resolusi",
-      to: "/orders",
-    },
-    pendingPayments > 0 && {
-      severity: "amber" as const,
-      title: `${pendingPayments} pembayaran belum terkonfirmasi`,
-      domain: "Finance",
-      to: "/finance",
-    },
-    heldEscrow > 0 && {
-      severity: "blue" as const,
-      title: `${heldEscrow} transaksi tertahan di escrow menunggu settlement`,
-      domain: "Finance",
-      to: "/finance",
-    },
-    blockedProducts > 0 && {
-      severity: "amber" as const,
-      title: `${blockedProducts} produk diblokir dalam antrean moderasi`,
-      domain: "Trust & Safety",
-      to: "/moderation",
-    },
-    frozenUsers > 0 && {
-      severity: "red" as const,
-      title: `${frozenUsers} akun pengguna dibekukan terkait risiko`,
-      domain: "Fraud & Risk",
-      to: "/fraud",
-    },
-    inTransitShipments > 0 && {
-      severity: "slate" as const,
-      title: `${inTransitShipments} pengiriman aktif dalam pemantauan SLA kurir`,
-      domain: "Logistics",
-      to: "/logistics",
-    },
-  ].filter(Boolean) as Array<{ severity: "red" | "amber" | "blue" | "slate"; title: string; domain: string; to: string }>;
-
-  // Category breakdown from real catalog + orders
-  const categoryStats = useMemo(() => {
-    const map = new Map<string, { category: string; skuCount: number; stockTotal: number; estValue: number }>();
+  const categories = useMemo(() => {
+    const map = new Map<string, { category: string; sku: number; stock: number; value: number }>();
     for (const p of products) {
-      const cur = map.get(p.category) ?? { category: p.category, skuCount: 0, stockTotal: 0, estValue: 0 };
-      cur.skuCount += 1;
-      cur.stockTotal += p.stock;
-      cur.estValue += p.price_idr * Math.max(1, Math.min(p.stock, 5));
+      const cur = map.get(p.category) ?? { category: p.category, sku: 0, stock: 0, value: 0 };
+      cur.sku += 1;
+      cur.stock += p.stock;
+      cur.value += p.price_idr * Math.max(1, Math.min(p.stock, 5));
       map.set(p.category, cur);
     }
-    const list = Array.from(map.values()).sort((a, b) => b.estValue - a.estValue);
-    const total = list.reduce((s, x) => s + x.estValue, 0) || 1;
-    return list.map((x) => ({ ...x, share: Math.round((x.estValue / total) * 100) }));
+    const list = [...map.values()].sort((a, b) => b.value - a.value);
+    const total = list.reduce((s, c) => s + c.value, 0) || 1;
+    return list.map((c) => ({ ...c, share: (c.value / total) * 100 }));
   }, [products]);
 
-  // SVG path calculation for GMV trend
-  const maxY = Math.max(...tf.series.map((s) => s.gmvM)) * 1.15;
-  const chartPoints = tf.series.map((pt, i) => {
-    const x = 16 + (i * 388) / Math.max(1, tf.series.length - 1);
-    const y = 112 - (pt.gmvM / maxY) * 96;
-    return { ...pt, x, y };
-  });
-  const linePath = chartPoints.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
+  const recent = useMemo(
+    () => [...orders].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 7),
+    [orders],
+  );
+
+  const v = (s: string) => (loading && orders.length === 0 ? "—" : s);
 
   return (
-    <section className="space-y-6">
-      {/* Executive Header + Timeframe Comparison */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-lg font-bold tracking-tight text-[#101828]">Ringkasan Marketplace</h1>
-        <div className="inline-flex border border-[#D0D5DD] bg-white p-0.5 rounded-md self-start sm:self-auto">
-          {(["today", "yesterday", "week", "month"] as Timeframe[]).map((k) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => setTimeframe(k)}
-              className={`px-2.5 py-1 text-xs font-medium rounded transition-colors ${
-                timeframe === k ? "bg-[#101828] text-white" : "text-[#475467] hover:text-[#101828]"
-              }`}
-            >
-              {TIMEFRAME_META[k].label}
-            </button>
-          ))}
-        </div>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="Overview"
+        actions={
+          <Segmented
+            value={timeframe}
+            onChange={setTimeframe}
+            options={(Object.keys(TIMEFRAME_META) as Timeframe[]).map((k) => ({ value: k, label: TIMEFRAME_META[k].label }))}
+          />
+        }
+      />
 
       {error && <ErrorState message={error} onRetry={onRetry} />}
 
-      {/* Row 1: Primary Marketplace Business Metrics (clickable drill-down) */}
-      <div className="border-x border-[#E4E7EC]">
+      <div className="space-y-px overflow-hidden rounded-lg border border-line bg-line">
         <MetricStrip
-          columns={4}
+          bare
           items={[
-            {
-              label: "GMV",
-              value: loading ? "..." : formatIDR(gmv),
-              delta: tf.deltaGmv,
-              deltaTone: "up",
-              subtext: `vs periode sebelumnya`,
-              onClick: () => navigate("/orders"),
-            },
-            {
-              label: "Net Revenue (4%)",
-              value: loading ? "..." : formatIDR(netRevenue),
-              delta: tf.deltaGmv,
-              deltaTone: "up",
-              subtext: `${payments.length} transaksi tercatat`,
-              onClick: () => navigate("/finance"),
-            },
-            {
-              label: "Pesanan",
-              value: loading ? "..." : String(orderCount),
-              delta: tf.deltaOrders,
-              deltaTone: "up",
-              subtext: `AOV ${formatIDR(aov)}`,
-              onClick: () => navigate("/orders"),
-            },
-            {
-              label: "Batal / Sengketa",
-              value: loading ? "..." : `${cancelRate}% / ${refundRate}%`,
-              delta: disputedCount > 0 ? `${disputedCount} terbuka` : "0 terbuka",
-              deltaTone: disputedCount > 0 ? "down" : "neutral",
-              subtext: `${activeBuyers} buyer · ${activeMerchants} merchant aktif`,
-              onClick: () => navigate("/orders"),
-            },
+            { label: "GMV", value: v(formatIDRCompact(gmv)), delta: tf.deltaGmv, deltaTone: "up", subtext: tf.compare, onClick: () => navigate("/orders") },
+            { label: "Net revenue", value: v(formatIDRCompact(netRevenue)), delta: tf.deltaGmv, deltaTone: "up", subtext: tf.compare, onClick: () => navigate("/finance") },
+            { label: "Pesanan", value: v(orderCount.toLocaleString("id-ID")), delta: tf.deltaOrders, deltaTone: "up", subtext: tf.compare, onClick: () => navigate("/orders") },
+            { label: "AOV", value: v(formatIDRCompact(aov)), delta: tf.deltaAov, deltaTone: "up", subtext: tf.compare },
+          ]}
+        />
+        <MetricStrip
+          bare
+          size="sm"
+          items={[
+            { label: "Buyer aktif", value: v(activeBuyers.toLocaleString("id-ID")), onClick: () => navigate("/fraud") },
+            { label: "Merchant aktif", value: v(activeMerchants.toLocaleString("id-ID")), onClick: () => navigate("/merchandising") },
+            { label: "Cancel rate", value: v(pct(cancelled)), onClick: () => navigate("/orders") },
+            { label: "Dispute rate", value: v(pct(disputed)), deltaTone: disputed ? "down" : "neutral", onClick: () => navigate("/orders") },
           ]}
         />
       </div>
 
-      {/* Row 2: Actionable Operational Queue (flat structured list, not cards) */}
-      <div className="space-y-3">
-        <SectionHeader title="Membutuhkan Tindakan" count={exceptions.length} />
-        {exceptions.length === 0 ? (
-          <EmptyState message="Tidak ada antrean eskalasi terbuka saat ini." />
-        ) : (
-          <div className="border border-[#E4E7EC] bg-white divide-y divide-[#E4E7EC]">
-            {exceptions.map((ex, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => navigate(ex.to)}
-                className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left text-xs transition-colors hover:bg-[#F9FAFB]"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <StatusTag tone={ex.severity}>{ex.domain}</StatusTag>
-                  <span className="truncate font-medium text-[#101828]">{ex.title}</span>
-                </div>
-                <span className="inline-flex items-center gap-1 font-semibold text-[#344054] shrink-0">
-                  Buka <ArrowRight className="h-3.5 w-3.5" />
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Row 3: GMV Trend Chart + Category Performance Table */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-7 space-y-3">
-          <SectionHeader title={`Tren GMV (${tf.label})`} action={<span className="font-mono text-[11px] text-[#667085]">Juta IDR</span>} />
-          <div className="border border-[#E4E7EC] bg-white p-4">
-            <svg viewBox="0 0 420 135" className="w-full h-40 overflow-visible" role="img" aria-label="Tren GMV">
-              {[0, 0.5, 1].map((ratio) => {
-                const y = 112 - ratio * 96;
-                const val = Math.round(maxY * ratio);
-                return (
-                  <g key={ratio}>
-                    <line x1="16" y1={y} x2="404" y2={y} stroke="#F2F4F7" strokeWidth="1" />
-                    <text x="0" y={y + 3} fill="#98A2B3" fontSize="9" fontFamily="IBM Plex Mono, monospace">
-                      {val}jt
-                    </text>
-                  </g>
-                );
-              })}
-              <path d={linePath} fill="none" stroke="#101828" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              {chartPoints.map((pt) => (
-                <g key={pt.label}>
-                  <circle cx={pt.x} cy={pt.y} r="3" fill="#FFFFFF" stroke="#101828" strokeWidth="2" />
-                  <text x={pt.x} y="129" textAnchor="middle" fill="#667085" fontSize="9.5" fontFamily="IBM Plex Mono, monospace">
-                    {pt.label}
-                  </text>
-                </g>
-              ))}
-            </svg>
-          </div>
-        </div>
-
-        <div className="lg:col-span-5 space-y-3">
-          <SectionHeader
-            title="Performa Kategori"
-            action={
-              <button type="button" onClick={() => navigate("/merchandising")} className="text-xs font-semibold text-[#175CD3] hover:underline">
-                Kelola
-              </button>
-            }
-          />
-          <div className="border border-[#E4E7EC] bg-white overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#E4E7EC] bg-[#F9FAFB] text-[11px] text-[#667085]">
-                <tr>
-                  <th className="px-3.5 py-2.5 font-semibold">Kategori</th>
-                  <th className="px-3.5 py-2.5 text-right font-semibold">SKU</th>
-                  <th className="px-3.5 py-2.5 text-right font-semibold">Stok</th>
-                  <th className="px-3.5 py-2.5 text-right font-semibold">Porsi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E4E7EC]">
-                {categoryStats.map((c) => (
-                  <tr key={c.category} className="hover:bg-[#F9FAFB]">
-                    <td className="px-3.5 py-2.5 font-medium text-[#101828]">{c.category}</td>
-                    <td className="px-3.5 py-2.5 text-right font-mono tabular-nums">{c.skuCount}</td>
-                    <td className="px-3.5 py-2.5 text-right font-mono tabular-nums">{c.stockTotal}</td>
-                    <td className="px-3.5 py-2.5 text-right font-mono tabular-nums font-semibold">{c.share}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      {/* Row 4: Dense Recent Orders Table */}
-      <div className="space-y-3">
-        <SectionHeader
-          title="Pesanan Terbaru"
-          count={orders.length}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <Section
+          title="GMV"
+          className="xl:col-span-8"
           action={
-            <button type="button" onClick={() => navigate("/orders")} className="text-xs font-semibold text-[#175CD3] hover:underline">
-              Semua Pesanan →
-            </button>
+            <div className="flex items-center gap-4 text-[12px] text-muted">
+              <span className="flex items-center gap-1.5">
+                <span className="h-0.5 w-3 rounded bg-accent" />
+                {tf.label}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-0 w-3 border-t border-dashed border-faint" />
+                Sebelumnya
+              </span>
+              <span className="font-mono text-faint">jt</span>
+            </div>
           }
-        />
-        {orders.length === 0 ? (
-          <EmptyState message="Belum ada pesanan tercatat." />
-        ) : (
-          <div className="border border-[#E4E7EC] bg-white overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#E4E7EC] bg-[#F9FAFB] text-[11px] text-[#667085]">
-                <tr>
-                  <th className="px-4 py-2.5 font-semibold">Order ID</th>
-                  <th className="px-4 py-2.5 font-semibold">Produk</th>
-                  <th className="px-4 py-2.5 font-semibold">Buyer</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Total</th>
-                  <th className="px-4 py-2.5 font-semibold">Status</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Waktu</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E4E7EC]">
-                {orders.slice(0, 8).map((o) => (
-                  <tr key={o.id} onClick={() => navigate("/orders")} className="hover:bg-[#F9FAFB] cursor-pointer">
-                    <td className="px-4 py-2.5 font-mono text-[#344054]">{o.id}</td>
-                    <td className="px-4 py-2.5 font-medium text-[#101828]">{o.product_name} (×{o.quantity})</td>
-                    <td className="px-4 py-2.5 font-mono text-[#667085]">{o.buyer_id}</td>
-                    <td className="px-4 py-2.5 text-right font-mono font-semibold tabular-nums">{formatIDR(o.total_price_idr)}</td>
-                    <td className="px-4 py-2.5">
-                      <StatusTag tone={o.status === "DISPUTED" ? "red" : o.status === "PROCESSING" ? "amber" : "blue"}>
-                        {o.status}
-                      </StatusTag>
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-mono text-[#667085]">{formatTimestamp(o.created_at)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+          flush={false}
+        >
+          <GmvChart series={tf.series} prevFactor={tf.prevFactor} />
+        </Section>
+
+        <Section title="Perlu tindakan" count={queue.length} className="xl:col-span-4">
+          {loading && orders.length === 0 ? (
+            <LoadingRows rows={5} />
+          ) : queue.length === 0 ? (
+            <EmptyState message="Antrean kosong" />
+          ) : (
+            <ul className="divide-y divide-line">
+              {queue.map((q) => (
+                <li key={q.label}>
+                  <button
+                    type="button"
+                    onClick={() => navigate(q.to)}
+                    className="group flex h-12 w-full items-center gap-3 px-4 text-left transition-colors hover:bg-hover"
+                  >
+                    <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${TONE_DOT[q.tone]}`} />
+                    <span className="flex-1 truncate text-[13px] text-ink-2">{q.label}</span>
+                    <span className="font-mono text-[15px] font-medium text-ink tnum">{q.count}</span>
+                    <ChevronRight className="h-3.5 w-3.5 text-faint transition-colors group-hover:text-ink" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
       </div>
-    </section>
+
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <Section
+          title="Kategori"
+          count={categories.length}
+          className="xl:col-span-4"
+          action={<LinkAction onClick={() => navigate("/merchandising")}>Kelola</LinkAction>}
+        >
+          {categories.length === 0 ? (
+            <EmptyState message="Belum ada katalog" />
+          ) : (
+            <TableWrap>
+              <table className="ops-table">
+                <thead>
+                  <tr>
+                    <th>Kategori</th>
+                    <th className="num">SKU</th>
+                    <th className="num">Stok</th>
+                    <th className="w-[36%]">Porsi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {categories.map((c) => (
+                    <tr key={c.category}>
+                      <td className="strong">{c.category}</td>
+                      <td className="num">{c.sku}</td>
+                      <td className="num">{c.stock.toLocaleString("id-ID")}</td>
+                      <td>
+                        <div className="flex items-center gap-2">
+                          <div className="h-1 flex-1 overflow-hidden rounded-full bg-subtle">
+                            <div className="h-full rounded-full bg-ink" style={{ width: `${c.share}%` }} />
+                          </div>
+                          <span className="w-9 text-right font-mono text-[12px] text-ink">{Math.round(c.share)}%</span>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableWrap>
+          )}
+        </Section>
+
+        <Section
+          title="Pesanan terbaru"
+          className="xl:col-span-8"
+          action={<LinkAction onClick={() => navigate("/orders")}>Semua</LinkAction>}
+        >
+          {loading && orders.length === 0 ? (
+            <LoadingRows rows={6} />
+          ) : recent.length === 0 ? (
+            <EmptyState message="Belum ada pesanan" />
+          ) : (
+            <TableWrap>
+              <table className="ops-table">
+                <thead>
+                  <tr>
+                    <th>Order</th>
+                    <th>Produk</th>
+                    <th className="num">Total</th>
+                    <th>Status</th>
+                    <th className="num">Waktu</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recent.map((o) => (
+                    <tr key={o.id} className="cursor-pointer" onClick={() => navigate("/orders")}>
+                      <td className="id">{o.id}</td>
+                      <td className="strong max-w-[200px] truncate">
+                        {o.product_name}
+                        {o.quantity > 1 && <span className="ml-1 font-mono text-[12px] text-faint">×{o.quantity}</span>}
+                      </td>
+                      <td className="num text-ink">{formatIDR(o.total_price_idr)}</td>
+                      <td>
+                        <StateBadge domain="order" value={o.status} />
+                      </td>
+                      <td className="num text-[12px] text-muted">{formatRelative(o.created_at)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableWrap>
+          )}
+        </Section>
+      </div>
+    </div>
   );
 }

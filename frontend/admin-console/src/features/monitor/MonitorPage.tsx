@@ -1,6 +1,9 @@
+import { RefreshCw } from "lucide-react";
 import type { Order, Payment, ServiceHealth } from "../../domain/types";
-import { formatIDR, formatTimestamp } from "../../utils/format";
-import { Button, Panel, StatusTag } from "../../components/ui/primitives";
+import { formatIDRCompact, formatTimestamp } from "../../utils/format";
+import { stateOf } from "../../utils/labels";
+import { Button, StatusTag } from "../../components/ui/primitives";
+import { EmptyState, LoadingRows, MetricStrip, PageHeader, Section, TableWrap } from "../../components/ui/ops";
 
 interface MonitorPageProps {
   health: ServiceHealth[];
@@ -20,101 +23,116 @@ const ORDER_STATES = [
   "CANCELLED",
 ];
 
+const BAR_TONE = {
+  ok: "bg-ok",
+  info: "bg-info",
+  warn: "bg-warn",
+  danger: "bg-danger",
+  neutral: "bg-faint",
+} as const;
+
 export function MonitorPage({ health, orders, payments, loading, onRefresh }: MonitorPageProps) {
   const upCount = health.filter((s) => s.status === "UP").length;
   const avgLatency =
     health.length > 0 ? Math.round(health.reduce((sum, s) => sum + s.latency_ms, 0) / health.length) : 0;
   const heldEscrow = payments
-    .filter((p) => p.escrow_status === "HELD_IN_ESCROW")
+    .filter((p) => p.escrow_status.startsWith("HELD"))
     .reduce((sum, p) => sum + p.amount_idr, 0);
 
+  const dist = ORDER_STATES.map((st) => ({
+    key: st,
+    meta: stateOf("order", st),
+    count: orders.filter((o) => o.status === st).length,
+  }));
+  const totalOrders = orders.length || 1;
+
   return (
-    <section className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-bold tracking-tight text-[#101828]">Status Layanan</h1>
-        <Button variant="outline" compact onClick={onRefresh} disabled={loading}>
-          {loading ? "Memeriksa..." : "Cek Ulang"}
-        </Button>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="Status layanan"
+        actions={
+          <Button variant="outline" compact onClick={onRefresh} disabled={loading}>
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            Cek ulang
+          </Button>
+        }
+      />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Panel className="p-4">
-          <div className="text-xs font-medium text-slate-600">Layanan Online</div>
-          <div className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-slate-950">
-            {upCount} / {health.length}
-          </div>
-          <div className="mt-1 text-[11px] text-slate-600">Microservices & Gateways</div>
-        </Panel>
-        <Panel className="p-4">
-          <div className="text-xs font-medium text-slate-600">Rata-rata Latensi Probe</div>
-          <div className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-slate-950">{avgLatency} ms</div>
-          <div className="mt-1 text-[11px] text-slate-600">Internal cluster hop</div>
-        </Panel>
-        <Panel className="p-4">
-          <div className="text-xs font-medium text-slate-600">Total Escrow Aktif</div>
-          <div className="mt-1.5 font-mono text-xl font-bold tabular-nums text-slate-950">
-            {formatIDR(heldEscrow)}
-          </div>
-          <div className="mt-1 text-[11px] text-slate-600">{payments.length} invoice pembayaran</div>
-        </Panel>
-      </div>
+      <MetricStrip
+        columns={3}
+        items={[
+          {
+            label: "Layanan online",
+            value: `${upCount} / ${health.length}`,
+            delta: health.length > 0 && upCount === health.length ? "100%" : undefined,
+            deltaTone: upCount === health.length ? "up" : "down",
+          },
+          { label: "Latensi rata-rata", value: `${avgLatency} ms` },
+          { label: "Escrow ditahan", value: formatIDRCompact(heldEscrow), subtext: `${payments.length} transaksi` },
+        ]}
+      />
 
-      <Panel className="overflow-hidden">
-        <div className="border-b border-slate-200 px-4 py-3">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">Status & Latensi Microservices</h2>
-        </div>
-        {health.length === 0 ? (
-          <div className="p-6 text-center text-xs text-slate-600">Menunggu hasil health probe...</div>
+      <Section title="Layanan" count={health.length}>
+        {loading && health.length === 0 ? (
+          <LoadingRows rows={5} />
+        ) : health.length === 0 ? (
+          <EmptyState message="Belum ada data probe" />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] text-slate-600">
+          <TableWrap>
+            <table className="ops-table">
+              <thead>
                 <tr>
-                  <th className="px-4 py-2.5 font-semibold">Service</th>
-                  <th className="px-4 py-2.5 font-semibold">Zona</th>
-                  <th className="px-4 py-2.5 font-semibold">Status</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Latensi</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Diperiksa</th>
+                  <th>Layanan</th>
+                  <th>Zona</th>
+                  <th>Status</th>
+                  <th className="num">Latensi</th>
+                  <th className="num">Diperiksa</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody>
                 {health.map((svc) => (
                   <tr key={svc.name}>
-                    <td className="px-4 py-2.5 font-mono font-medium text-slate-950">{svc.name}</td>
-                    <td className="px-4 py-2.5">
-                      <StatusTag tone="slate">{svc.zone}</StatusTag>
+                    <td className="strong font-mono text-[12px]">{svc.name}</td>
+                    <td className="text-muted">{svc.zone}</td>
+                    <td>
+                      <StatusTag tone={svc.status === "UP" ? "ok" : "danger"}>
+                        {svc.status === "UP" ? "Online" : "Offline"}
+                      </StatusTag>
                     </td>
-                    <td className="px-4 py-2.5">
-                      <StatusTag tone={svc.status === "UP" ? "blue" : "red"}>{svc.status}</StatusTag>
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-700">
-                      {svc.latency_ms} ms
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-mono text-slate-600">
-                      {formatTimestamp(svc.checked_at)}
-                    </td>
+                    <td className="num text-ink">{svc.latency_ms} ms</td>
+                    <td className="num text-[12px] text-muted">{formatTimestamp(svc.checked_at)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
         )}
-      </Panel>
+      </Section>
 
-      <Panel className="p-4 space-y-3">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">Distribusi State Machine Pesanan</h2>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-          {ORDER_STATES.map((st) => {
-            const count = orders.filter((o) => o.status === st).length;
-            return (
-              <div key={st} className="rounded border border-slate-200 bg-slate-50 p-3">
-                <div className="truncate font-mono text-[10px] font-semibold text-slate-600">{st}</div>
-                <div className="mt-1 font-mono text-xl font-bold tabular-nums text-slate-950">{count}</div>
+      <Section title="Distribusi pesanan" count={orders.length} flush={false}>
+        <div className="space-y-4">
+          <div className="flex h-2 w-full overflow-hidden rounded-full bg-subtle">
+            {dist.map((d) =>
+              d.count > 0 ? (
+                <div
+                  key={d.key}
+                  style={{ width: `${(d.count / totalOrders) * 100}%` }}
+                  className={BAR_TONE[d.meta.tone]}
+                  title={`${d.meta.label}: ${d.count}`}
+                />
+              ) : null,
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4 lg:grid-cols-7">
+            {dist.map((d) => (
+              <div key={d.key} className="flex items-center justify-between border-t border-line pt-2 sm:block sm:border-t-0 sm:pt-0">
+                <StatusTag tone={d.meta.tone}>{d.meta.label}</StatusTag>
+                <div className="font-mono text-[15px] font-semibold text-ink tnum sm:mt-1">{d.count}</div>
               </div>
-            );
-          })}
+            ))}
+          </div>
         </div>
-      </Panel>
-    </section>
+      </Section>
+    </div>
   );
 }

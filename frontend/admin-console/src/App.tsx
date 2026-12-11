@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import type {
   AuditEntry,
@@ -24,6 +24,7 @@ import { FraudRiskPage } from "./features/fraud/FraudRiskPage";
 import { FinanceOpsPage } from "./features/finance/FinanceOpsPage";
 import { MerchandisingPage } from "./features/merchandising/MerchandisingPage";
 import { LogisticsOpsPage } from "./features/logistics/LogisticsOpsPage";
+import { STAFF_ROLE_LABEL } from "./utils/labels";
 
 const STAFF_SESSION_KEY = "nusamart_internal_session_v1";
 
@@ -44,12 +45,22 @@ export function App() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const [notice, setNotice] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
 
   const showNotice = (tone: "ok" | "err", text: string) => {
     setNotice({ tone, text });
     window.setTimeout(() => setNotice(null), 4000);
   };
+
+  const badges = useMemo<Record<string, number>>(
+    () => ({
+      "/orders": orders.filter((o) => o.status === "DISPUTED").length,
+      "/finance": payments.filter((p) => p.status === "PENDING").length,
+      "/logistics": shipments.filter((s) => s.status === "FAILED").length,
+    }),
+    [orders, payments, shipments],
+  );
 
   const loadData = useCallback(async (jwt: string, role: Staff["role"]) => {
     setLoading(true);
@@ -100,6 +111,7 @@ export function App() {
         setStaffList([]);
         setAuditLogs([]);
       }
+      setLastSyncedAt(new Date());
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -153,20 +165,19 @@ export function App() {
             <ConsoleShell
               staff={staff!}
               refreshing={loading}
+              lastSyncedAt={lastSyncedAt}
+              badges={badges}
               onRefresh={() => void loadData(token, staff!.role)}
               onLogout={handleLogout}
             >
               {notice && (
-                <div role="status" aria-live="polite" className="mb-4">
-                  <div
-                    className={`rounded-md border px-3.5 py-2.5 text-xs font-medium ${
-                      notice.tone === "ok"
-                        ? "border-blue-300 bg-blue-50 text-blue-900"
-                        : "border-red-300 bg-red-50 text-red-900"
-                    }`}
-                  >
-                    {notice.text}
-                  </div>
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="fixed bottom-5 right-5 z-50 flex max-w-sm items-center gap-2.5 rounded-lg border border-line bg-ink px-3.5 py-2.5 text-[13px] text-white shadow-[0_12px_32px_rgba(12,12,16,0.22)]"
+                >
+                  <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${notice.tone === "ok" ? "bg-[#3ccf8e]" : "bg-[#ff6b63]"}`} />
+                  {notice.text}
                 </div>
               )}
 
@@ -216,7 +227,7 @@ export function App() {
                           try {
                             await internalApi.moderateProduct(token, productId, status, reason);
                             await loadData(token, staff!.role);
-                            showNotice("ok", `Produk ${productId} diubah ke ${status}. Tercatat di audit log.`);
+                            showNotice("ok", status === "BLOCKED" ? "Produk diblokir" : "Produk diaktifkan kembali");
                           } catch (err) {
                             showNotice("err", (err as Error).message);
                           }
@@ -238,7 +249,7 @@ export function App() {
                           try {
                             await internalApi.overrideOrderStatus(token, orderId, nextStatus);
                             await loadData(token, staff!.role);
-                            showNotice("ok", `Pesanan ${orderId} diubah ke ${nextStatus} dan dicatat di audit log.`);
+                            showNotice("ok", `${orderId} → ${nextStatus === "COMPLETED" ? "Selesai" : nextStatus === "CANCELLED" ? "Batal" : nextStatus}`);
                           } catch (err) {
                             showNotice("err", (err as Error).message);
                           }
@@ -260,7 +271,7 @@ export function App() {
                           try {
                             await internalApi.setUserStatus(token, userId, nextStatus);
                             await loadData(token, staff!.role);
-                            showNotice("ok", `Akun ${userId} diubah ke ${nextStatus}.`);
+                            showNotice("ok", nextStatus === "FROZEN" ? "Akun dibekukan" : "Akun dipulihkan");
                           } catch (err) {
                             showNotice("err", (err as Error).message);
                           }
@@ -269,7 +280,7 @@ export function App() {
                           try {
                             await internalApi.setShopActive(token, shopId, active);
                             await loadData(token, staff!.role);
-                            showNotice("ok", `Toko ${shopId} diubah ke ${active ? "ACTIVE" : "SUSPENDED"}.`);
+                            showNotice("ok", active ? "Toko diaktifkan" : "Toko disuspend");
                           } catch (err) {
                             showNotice("err", (err as Error).message);
                           }
@@ -296,7 +307,7 @@ export function App() {
                           try {
                             await internalApi.updateProductCategory(token, productId, category);
                             await loadData(token, staff!.role);
-                            showNotice("ok", `Kategori ${productId} diperbarui menjadi "${category}".`);
+                            showNotice("ok", `Kategori diubah ke ${category}`);
                           } catch (err) {
                             showNotice("err", (err as Error).message);
                           }
@@ -324,7 +335,7 @@ export function App() {
                             try {
                               const created = await internalApi.createStaff(token, payload);
                               await loadData(token, staff!.role);
-                              showNotice("ok", `Staf ${created.name} (${created.role}) berhasil ditambahkan.`);
+                              showNotice("ok", `${created.name} ditambahkan sebagai ${STAFF_ROLE_LABEL[created.role]}`);
                             } catch (err) {
                               showNotice("err", (err as Error).message);
                             }
@@ -333,7 +344,7 @@ export function App() {
                             try {
                               await internalApi.setStaffActive(token, staffId, active);
                               await loadData(token, staff!.role);
-                              showNotice("ok", `Status akses staf ${staffId} diubah menjadi ${active ? "ACTIVE" : "REVOKED"}.`);
+                              showNotice("ok", active ? "Akses dipulihkan" : "Akses dicabut");
                             } catch (err) {
                               showNotice("err", (err as Error).message);
                             }

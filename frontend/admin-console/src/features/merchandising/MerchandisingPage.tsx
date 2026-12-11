@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { Product, Shop } from "../../domain/types";
-import { Button, Panel, StatusTag } from "../../components/ui/primitives";
 import { formatIDR } from "../../utils/format";
+import { Button, Select } from "../../components/ui/primitives";
+import { EmptyState, LoadingRows, MetricStrip, PageHeader, Section, TableWrap } from "../../components/ui/ops";
 
 interface MerchandisingPageProps {
   products: Product[];
@@ -20,72 +21,83 @@ const PRESET_CATEGORIES = [
 
 export function MerchandisingPage({ products, shops, loading, onUpdateCategory }: MerchandisingPageProps) {
   const [selectedCats, setSelectedCats] = useState<Record<string, string>>({});
+  const [savingId, setSavingId] = useState("");
 
   const flashSaleCount = products.filter((p) => p.category.toLowerCase().includes("flash")).length;
   const officialShops = shops.filter((s) => s.tier === "OFFICIAL_STORE").length;
+  const uniqueCategories = new Set(products.map((p) => p.category)).size;
+
+  const apply = async (id: string, cat: string) => {
+    setSavingId(id);
+    try {
+      await onUpdateCategory(id, cat);
+    } finally {
+      setSavingId("");
+    }
+  };
 
   return (
-    <section className="space-y-5">
-      <h1 className="text-lg font-bold tracking-tight text-[#101828]">Merchandising</h1>
+    <div className="space-y-5">
+      <PageHeader title="Merchandising" />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Panel className="p-4">
-          <div className="text-[11px] font-semibold uppercase text-slate-500">Produk</div>
-          <div className="mt-1 text-2xl font-bold tabular-nums text-slate-950">{products.length}</div>
-        </Panel>
-        <Panel className="p-4">
-          <div className="text-[11px] font-semibold uppercase text-slate-500">Flash Sale</div>
-          <div className="mt-1 text-2xl font-bold tabular-nums text-indigo-700">{flashSaleCount}</div>
-        </Panel>
-        <Panel className="p-4">
-          <div className="text-[11px] font-semibold uppercase text-slate-500">Official Store</div>
-          <div className="mt-1 text-2xl font-bold tabular-nums text-slate-950">{officialShops}</div>
-        </Panel>
-        <Panel className="p-4">
-          <div className="text-[11px] font-semibold uppercase text-slate-500">Campaign</div>
-          <div className="mt-1 text-2xl font-bold tabular-nums text-emerald-700">12.12</div>
-        </Panel>
-      </div>
+      <MetricStrip
+        items={[
+          { label: "Total SKU", value: String(products.length) },
+          { label: "Flash Sale", value: String(flashSaleCount) },
+          { label: "Official Store", value: String(officialShops) },
+          { label: "Kategori aktif", value: String(uniqueCategories) },
+        ]}
+      />
 
-      <Panel className="overflow-hidden">
-        <div className="border-b border-slate-200 px-4 py-3">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">Kategori &amp; Promo Produk</h2>
-        </div>
-        {loading ? (
-          <div className="p-6 text-center text-xs text-slate-500">Memuat katalog merchandising...</div>
+      <Section title="Kurasi katalog" count={products.length}>
+        {loading && products.length === 0 ? (
+          <LoadingRows rows={5} />
+        ) : products.length === 0 ? (
+          <EmptyState message="Belum ada produk" />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] text-slate-600">
+          <TableWrap>
+            <table className="ops-table">
+              <thead>
                 <tr>
-                  <th className="px-4 py-2.5">SKU</th>
-                  <th className="px-4 py-2.5">Produk</th>
-                  <th className="px-4 py-2.5">Kategori Saat Ini</th>
-                  <th className="px-4 py-2.5">Harga</th>
-                  <th className="px-4 py-2.5 text-right">Ubah Kurasi / Promo</th>
+                  <th>SKU</th>
+                  <th>Produk</th>
+                  <th>Kategori</th>
+                  <th className="num">Harga</th>
+                  <th className="num">Stok</th>
+                  <th className="num">Ubah kategori</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody>
                 {products.map((p) => {
                   const chosen = selectedCats[p.id] ?? p.category;
+                  const dirty = chosen !== p.category;
                   return (
                     <tr key={p.id}>
-                      <td className="px-4 py-2.5 font-mono text-slate-700">{p.id}</td>
-                      <td className="px-4 py-2.5 font-medium text-slate-950">{p.name}</td>
-                      <td className="px-4 py-2.5"><StatusTag tone="blue">{p.category}</StatusTag></td>
-                      <td className="px-4 py-2.5 font-mono">{formatIDR(p.price_idr)}</td>
-                      <td className="px-4 py-2.5 text-right">
+                      <td className="id">{p.id}</td>
+                      <td className="strong max-w-[240px] truncate">{p.name}</td>
+                      <td className="text-ink-2">{p.category}</td>
+                      <td className="num text-ink">{formatIDR(p.price_idr)}</td>
+                      <td className="num">{p.stock}</td>
+                      <td className="text-right">
                         <div className="inline-flex items-center gap-2">
-                          <select
+                          <Select
+                            aria-label={`Kategori ${p.name}`}
                             value={chosen}
                             onChange={(e) => setSelectedCats((prev) => ({ ...prev, [p.id]: e.target.value }))}
-                            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                            className="h-7 text-[12px]"
                           >
                             {Array.from(new Set([...PRESET_CATEGORIES, p.category])).map((c) => (
-                              <option key={c} value={c}>{c}</option>
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
                             ))}
-                          </select>
-                          <Button compact onClick={() => void onUpdateCategory(p.id, chosen)}>
+                          </Select>
+                          <Button
+                            variant={dirty ? "primary" : "outline"}
+                            compact
+                            disabled={!dirty || savingId === p.id}
+                            onClick={() => void apply(p.id, chosen)}
+                          >
                             Terapkan
                           </Button>
                         </div>
@@ -95,9 +107,9 @@ export function MerchandisingPage({ products, shops, loading, onUpdateCategory }
                 })}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
         )}
-      </Panel>
-    </section>
+      </Section>
+    </div>
   );
 }
