@@ -4,40 +4,23 @@
   html {
     font-family: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
-    color: #0f172a;
-    background-color: #f8fafc;
+    -moz-osx-font-smoothing: grayscale;
+    color: #101828;
+    background-color: #f8f9fb;
   }
 
-  code,
-  .font-mono {
-    font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  code, pre, .font-mono {
+    font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   }
 
   a[href],
   button:not(:disabled),
-  select:not(:disabled),
-  input[type="checkbox"]:not(:disabled),
-  label[for] {
+  select:not(:disabled) {
     cursor: pointer;
   }
 
-  button:disabled,
-  input:disabled,
-  select:disabled {
-    cursor: not-allowed;
-  }
-
   :focus-visible {
-    outline: 2px solid #1e40af;
+    outline: 2px solid #101828;
     outline-offset: 2px;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-      animation-duration: 0.01ms !important;
-      transition-duration: 0.01ms !important;
-    }
   }
 }

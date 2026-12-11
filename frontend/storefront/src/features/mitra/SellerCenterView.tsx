@@ -212,37 +212,31 @@ export function SellerCenterView({
   };
 
   const sidebarBody = (
-    <div className="flex h-full flex-col justify-between bg-white border-r border-stone-200">
+    <div className="flex h-full flex-col justify-between bg-white border-r border-[#E5E7EB]">
       <div className="overflow-y-auto">
-        {/* Tokopedia Seller-style Shop Profile Header */}
-        <div className="border-b border-stone-200 p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-700 text-xs font-extrabold text-white">
-                SC
-              </span>
-              <div>
-                <div className="text-xs font-extrabold tracking-tight text-emerald-800">NusaMart Seller</div>
-                <div className="text-[10px] text-stone-500">Official Store Center</div>
+        <div className="border-b border-[#E5E7EB] px-4 py-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-base font-extrabold tracking-tight text-[#00AA5B]">
+              nusamart <span className="font-semibold text-[#111827]">seller</span>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2.5 pt-1">
+            <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#111827] text-xs font-bold text-white shrink-0">
+              <Store className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <div className="truncate text-xs font-bold text-[#111827]">{user.shop_name || "Toko Saya"}</div>
+              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#6B7280]">
+                <span className="font-medium text-[#008A48]">Official Store</span>
+                <span>·</span>
+                <span className="font-mono text-[10px]">{user.active_shop_id}</span>
               </div>
             </div>
           </div>
-
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-1.5">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-stone-950">
-              <Store className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
-              <span className="truncate">{user.shop_name || "Toko Saya"}</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Badge variant="success">{user.active_shop_role ?? "SELLER_OWNER"}</Badge>
-              <span className="font-mono text-[10px] text-stone-500">{user.active_shop_id}</span>
-            </div>
-            <div className="text-[11px] text-stone-600">{user.shop_city || "Jakarta Selatan"} · Skor Toko 98/100</div>
-          </div>
         </div>
 
-        {/* Navigation Links */}
-        <nav aria-label="Menu Seller Center" className="p-3 space-y-1">
+        <nav aria-label="Menu Seller Center" className="py-3 px-2 space-y-0.5">
           {navItems.map(({ id, label, icon: Icon, badge, allowed }) => {
             const active = section === id;
             return (
@@ -253,24 +247,25 @@ export function SellerCenterView({
                   setSection(id);
                   setMobileNavOpen(false);
                 }}
-                className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-semibold transition-colors cursor-pointer ${
+                className={`relative flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs transition-colors ${
                   active
-                    ? "bg-emerald-700 text-white"
+                    ? "bg-[#EBFBF3] text-[#008A48] font-semibold"
                     : allowed
-                    ? "text-stone-700 hover:bg-stone-100"
-                    : "text-stone-400 hover:bg-stone-50"
+                    ? "text-[#374151] font-medium hover:bg-[#F3F4F6] hover:text-[#111827]"
+                    : "text-[#9CA3AF] font-medium hover:bg-[#F9FAFB]"
                 }`}
               >
+                {active && <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-[#00AA5B]" />}
                 <span className="flex items-center gap-2.5 truncate">
                   <Icon className="h-4 w-4 shrink-0" />
                   <span className="truncate">{label}</span>
                 </span>
                 {!allowed ? (
-                  <Lock className="h-3.5 w-3.5 shrink-0 opacity-70" />
+                  <Lock className="h-3.5 w-3.5 shrink-0 opacity-60" />
                 ) : badge !== undefined && badge > 0 ? (
                   <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                      active ? "bg-white/20 text-white" : "bg-emerald-100 text-emerald-800"
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                      active ? "bg-[#00AA5B] text-white" : "bg-[#F3F4F6] text-[#374151]"
                     }`}
                   >
                     {badge}
@@ -282,20 +277,22 @@ export function SellerCenterView({
         </nav>
       </div>
 
-      {/* Footer shortcuts */}
-      <div className="border-t border-stone-200 p-3 space-y-2">
+      <div className="border-t border-[#E5E7EB] p-3 space-y-1.5">
+        <div className="px-2 pb-1 text-[11px] text-[#6B7280]">
+          Peran: <span className="font-mono font-semibold text-[#111827]">{user.active_shop_role}</span>
+        </div>
         <button
           type="button"
           onClick={() => navigate("/")}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-stone-300 bg-stone-50 px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-100 cursor-pointer"
+          className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-xs font-semibold text-[#374151] hover:bg-[#F9FAFB]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Ke Storefront (Buyer)</span>
+          <span>Ke Storefront</span>
         </button>
         <button
           type="button"
           onClick={onLogout}
-          className="flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
+          className="flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[#B91C1C] hover:bg-[#FEF2F2]"
         >
           <LogOut className="h-3.5 w-3.5" />
           <span>Keluar</span>
@@ -427,25 +424,46 @@ export function SellerCenterView({
                       <div className="mt-1 text-2xl font-extrabold tabular-nums text-emerald-800">{formatIDR(withdrawableBalance)}</div>
                     </div>
                   </div>
-                  {/* Simple 7-day bar visualization */}
+                  {/* Crisp vector SVG revenue trend */}
                   <div className="pt-2">
-                    <div className="mb-2 text-[11px] font-semibold text-stone-500">Tren Pesanan 7 Hari Terakhir</div>
-                    <div className="grid grid-cols-7 items-end gap-2 h-24">
-                      {[
-                        { d: "Sen", h: 45 },
-                        { d: "Sel", h: 62 },
-                        { d: "Rab", h: 54 },
-                        { d: "Kam", h: 78 },
-                        { d: "Jum", h: 90 },
-                        { d: "Sab", h: 72 },
-                        { d: "Min", h: 100 },
-                      ].map((bar) => (
-                        <div key={bar.d} className="flex flex-col items-center gap-1 h-full justify-end">
-                          <div className="w-full rounded-t-md bg-emerald-600/85" style={{ height: `${bar.h}%` }} />
-                          <span className="text-[10px] text-stone-500">{bar.d}</span>
-                        </div>
-                      ))}
+                    <div className="mb-2 flex items-center justify-between text-[11px] text-[#6B7280]">
+                      <span className="font-semibold text-[#374151]">Tren Penjualan 7 Hari Terakhir</span>
+                      <span className="font-mono">Sen — Min</span>
                     </div>
+                    <svg viewBox="0 0 420 110" className="w-full h-28 overflow-visible" role="img" aria-label="Grafik tren penjualan 7 hari">
+                      <line x1="0" y1="20" x2="420" y2="20" stroke="#F3F4F6" strokeWidth="1" />
+                      <line x1="0" y1="55" x2="420" y2="55" stroke="#F3F4F6" strokeWidth="1" />
+                      <line x1="0" y1="90" x2="420" y2="90" stroke="#E5E7EB" strokeWidth="1" />
+                      <path
+                        d="M 10 72 L 76 58 L 142 64 L 208 42 L 274 30 L 340 46 L 410 18 L 410 90 L 10 90 Z"
+                        fill="#00AA5B"
+                        fillOpacity="0.09"
+                      />
+                      <path
+                        d="M 10 72 L 76 58 L 142 64 L 208 42 L 274 30 L 340 46 L 410 18"
+                        fill="none"
+                        stroke="#00AA5B"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                      {[
+                        { x: 10, y: 72, d: "Sen" },
+                        { x: 76, y: 58, d: "Sel" },
+                        { x: 142, y: 64, d: "Rab" },
+                        { x: 208, y: 42, d: "Kam" },
+                        { x: 274, y: 30, d: "Jum" },
+                        { x: 340, y: 46, d: "Sab" },
+                        { x: 410, y: 18, d: "Min" },
+                      ].map((pt) => (
+                        <g key={pt.d}>
+                          <circle cx={pt.x} cy={pt.y} r="3.5" fill="#FFFFFF" stroke="#00AA5B" strokeWidth="2" />
+                          <text x={pt.x} y="106" textAnchor="middle" fill="#6B7280" fontSize="10" fontFamily="Plus Jakarta Sans, sans-serif">
+                            {pt.d}
+                          </text>
+                        </g>
+                      ))}
+                    </svg>
                   </div>
                 </Card>
 

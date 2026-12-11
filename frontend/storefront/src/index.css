@@ -4,8 +4,14 @@
   html {
     font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
-    color: #1c1917;
-    background-color: #fafaf9;
+    -moz-osx-font-smoothing: grayscale;
+    color: #111827;
+    background-color: #f4f5f7;
+    letter-spacing: -0.01em;
+  }
+
+  h1, h2, h3 {
+    letter-spacing: -0.025em;
   }
 
   a[href],
@@ -24,7 +30,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid #047857;
+    outline: 2px solid #00aa5b;
     outline-offset: 2px;
   }
 

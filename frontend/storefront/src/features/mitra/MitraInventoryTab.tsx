@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Product } from "../../domain/types";
 import { formatIDR } from "../../utils/format";
+import { getProductImage } from "../../utils/productImages";
 import { Badge, Button, Card, Input } from "../../components/ui/primitives";
 
 interface MitraInventoryTabProps {
@@ -138,11 +139,20 @@ export function MitraInventoryTab({ products, onCreate, onUpdate, onDelete }: Mi
                 {products.map((p) => {
                   const isEditing = editingId === p.id;
                   return (
-                    <tr key={p.id}>
-                      <td className="px-4 py-3 font-mono text-stone-600">{p.id}</td>
+                    <tr key={p.id} className="hover:bg-[#F9FAFB]">
+                      <td className="px-4 py-3 font-mono text-[#6B7280]">{p.id}</td>
                       <td className="px-4 py-3">
-                        <div className="font-semibold text-stone-950">{p.name}</div>
-                        <div className="text-[11px] text-stone-500">{p.category}</div>
+                        <div className="flex items-center gap-3">
+                          <img
+                            src={getProductImage(p)}
+                            alt={p.name}
+                            className="h-10 w-10 rounded-lg border border-[#E5E7EB] object-cover bg-[#F4F5F7] shrink-0"
+                          />
+                          <div>
+                            <div className="font-semibold text-[#111827]">{p.name}</div>
+                            <div className="text-[11px] text-[#6B7280]">{p.category}</div>
+                          </div>
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-right font-mono tabular-nums">
                         {isEditing ? (
